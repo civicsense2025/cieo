@@ -159,9 +159,12 @@ if (toolbar && stage) {
 
   // Live prop knobs -> mutate preview root data-* / disabled + code snippet
   const propInputs = [...toolbar.querySelectorAll('[data-prop-knob]')];
+  const viewport = compName === 'PreviewStage' ? stage.firstElementChild?.querySelector('.cieo-stage-viewport') : null;
+  const viewportLabel = viewport?.getAttribute('aria-label');
   const syncProps = () => {
     const target = stage.firstElementChild;
     const activeProps = [];
+    let containerViewport = false;
     for (const input of propInputs) {
       const prop = input.dataset.propKnob;
       if (input.type === 'checkbox') {
@@ -185,6 +188,19 @@ if (toolbar && stage) {
         }
       } else {
         const val = input.value;
+        if (prop === 'viewportMode' && viewport) {
+          containerViewport = val === 'container';
+          viewport.tabIndex = containerViewport ? -1 : 0;
+          if (containerViewport) {
+            viewport.removeAttribute('role');
+            viewport.removeAttribute('aria-label');
+          } else {
+            viewport.setAttribute('role', 'region');
+            if (viewportLabel) viewport.setAttribute('aria-label', viewportLabel);
+          }
+          if (val) activeProps.push(`${prop}="${val}"`);
+          continue;
+        }
         if (val) {
           activeProps.push(`${prop}="${val}"`);
           if (target) target.dataset[prop] = val;
@@ -193,6 +209,7 @@ if (toolbar && stage) {
         }
       }
     }
+    if (activeProps.length && viewportLabel && !containerViewport) activeProps.push(`label=${JSON.stringify(viewportLabel)}`);
     if (codeEl) {
       if (!activeProps.length) codeEl.textContent = baseCode;
       else codeEl.textContent = `<${compName} ${activeProps.join(' ')}>\n  …\n</${compName}>`;
