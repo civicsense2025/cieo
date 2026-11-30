@@ -10,12 +10,10 @@ import { SegmentedControlItem } from '../SegmentedControlItem/SegmentedControlIt
 
 export type PreviewBackdrop = 'checker' | 'light' | 'dark';
 
-export interface PreviewStageProps extends MotionProps {
+interface PreviewStageBaseProps extends MotionProps {
   className?: string;
   slotProps?: { root?: PrimitivePartProps; viewport?: PrimitivePartProps; media?: PrimitivePartProps; toolbar?: PrimitivePartProps; zoom?: PrimitivePartProps };
 
-  /** Accessible name for the preview region (e.g. "Vector result"). Required. */
-  label: string;
   /** Backdrop behind transparent artwork. Defaults to checker. */
   backdrop?: PreviewBackdrop;
   /** Called with the picked backdrop. Omit to hide the backdrop switch. */
@@ -46,9 +44,14 @@ export interface PreviewStageProps extends MotionProps {
   caption?: ReactNode;
 }
 
+export type PreviewStageProps = PreviewStageBaseProps & (
+  | { viewportMode?: 'region'; label: string }
+  | { viewportMode: 'container'; label?: never }
+);
+
 const BACKDROPS: PreviewBackdrop[] = ['checker', 'light', 'dark'];
 
-export function PreviewStage({ className, slotProps, label, backdrop = 'checker', onBackdropChange, backdropLabel = 'Preview backdrop', backdropNames, zoom = 1, onZoomChange, zoomStep = 0.25, maxZoom = 8, fitted = true, onFitChange, zoomInLabel = 'Zoom in', zoomOutLabel = 'Zoom out', zoomResetLabel = 'Reset zoom', fitLabel = 'Fit to viewport', children, caption, motion, entering, exiting }: PreviewStageProps) {
+export function PreviewStage({ className, slotProps, label, viewportMode = 'region', backdrop = 'checker', onBackdropChange, backdropLabel = 'Preview backdrop', backdropNames, zoom = 1, onZoomChange, zoomStep = 0.25, maxZoom = 8, fitted = true, onFitChange, zoomInLabel = 'Zoom in', zoomOutLabel = 'Zoom out', zoomResetLabel = 'Reset zoom', fitLabel = 'Fit to viewport', children, caption, motion, entering, exiting }: PreviewStageProps) {
   const shown = onZoomChange || onFitChange ? (
     <div className="cieo-stage-toolbar" {...customizePart(slotProps?.toolbar, "cieo-stage-toolbar", undefined)}>
       {onZoomChange ? (
@@ -68,7 +71,15 @@ export function PreviewStage({ className, slotProps, label, backdrop = 'checker'
 
   return (
     <figure className="cieo cieo-stage" {...motionAttrs({ motion, entering, exiting })} {...customizePart(slotProps?.root, "cieo cieo-stage", undefined, className)}>
-      <div role="region" aria-label={label} tabIndex={0} data-backdrop={backdrop} data-fitted={fitted || undefined} className="cieo-stage-viewport" {...customizePart(slotProps?.viewport, "cieo-stage-viewport", undefined)}>
+      <div
+        role={viewportMode === 'region' ? 'region' : undefined}
+        aria-label={viewportMode === 'region' ? label : undefined}
+        tabIndex={viewportMode === 'region' ? 0 : -1}
+        data-backdrop={backdrop}
+        data-fitted={fitted || undefined}
+        className="cieo-stage-viewport"
+        {...customizePart(slotProps?.viewport, "cieo-stage-viewport", undefined)}
+      >
         <div className="cieo-stage-media" style={fitted ? undefined : { scale: String(zoom) }} {...customizePart(slotProps?.media, "cieo-stage-media", fitted ? undefined : { scale: String(zoom) })}>
           {children}
         </div>

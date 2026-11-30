@@ -22,7 +22,8 @@ All values are controlled. Zoom steps clamp to `[zoomStep, maxZoom]`; the reset 
 
 ## Keyboard / accessibility
 
-- Viewport is a labeled region with a tab stop; arrow keys scroll natively.
+- By default the viewport is a tab stop and a region named by the required `label`; arrow keys scroll natively.
+- Use `viewportMode="container"` without a `label` when the media owns its own keyboard focus and panning. The viewport remains programmatically focusable but is not a landmark or Tab stop.
 - Every toolbar button has a name (`zoomInLabel`, `zoomOutLabel`, `zoomResetLabel`, `fitLabel`); the fit toggle uses `aria-pressed`; the backdrop switch is a labeled group.
 - Zoom readout is a live `Digits` roll; under reduced motion it swaps without rolling.
 

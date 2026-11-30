@@ -1,5 +1,8 @@
 # Site changelog
 
+## 2026-11-30
+- PreviewStage can leave the Tab stop and landmark to its media while keeping the viewport available for programmatic focus.
+
 ## 2026-11-26
 - New part: FilterBuilder edits a table's filter rules inline. Each rule picks a property, an operator and a value that fits the property's type, and the page shows the rules working.
 
