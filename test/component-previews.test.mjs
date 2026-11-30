@@ -32,7 +32,7 @@ test('a part shown inside its parent marks itself as the subject', { skip: !read
   }
 });
 
-test('PreviewStage docs infer an accessible label for the default region variant', { skip: !ready && 'dist is not built' }, async () => {
+test('PreviewStage docs name the default region', { skip: !ready && 'dist is not built' }, async () => {
   const render = createPreviewRenderer(root, scanPrimitives(root));
   const { html } = await render('PreviewStage');
   assert.match(html, /role="region" aria-label="Preview Stage" tabindex="0"/);
