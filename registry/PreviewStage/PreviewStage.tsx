@@ -7,6 +7,13 @@ import { motionAttrs, type MotionProps } from '../motion.js';
 import { SegmentedControl } from '../SegmentedControl/SegmentedControl.js';
 import { SegmentedControlItem } from '../SegmentedControlItem/SegmentedControlItem.js';
 
+export type PreviewStageProps = PreviewStageBaseProps & (
+  | { viewportMode?: 'region'; label: string }
+  | { viewportMode: 'container'; label?: never }
+);
+
+export type PreviewBackdrop = 'checker' | 'light' | 'dark';
+
 interface PreviewStageBaseProps extends MotionProps {
   className?: string;
   slotProps?: { root?: PrimitivePartProps; viewport?: PrimitivePartProps; media?: PrimitivePartProps; toolbar?: PrimitivePartProps; zoom?: PrimitivePartProps };
@@ -40,13 +47,6 @@ interface PreviewStageBaseProps extends MotionProps {
   /** Dimensions or status line under the toolbar. */
   caption?: ReactNode;
 }
-
-export type PreviewStageProps = PreviewStageBaseProps & (
-  | { viewportMode?: 'region'; label: string }
-  | { viewportMode: 'container'; label?: never }
-);
-
-export type PreviewBackdrop = 'checker' | 'light' | 'dark';
 
 const BACKDROPS: PreviewBackdrop[] = ['checker', 'light', 'dark'];
 
