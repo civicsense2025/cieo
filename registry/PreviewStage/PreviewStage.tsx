@@ -1,14 +1,11 @@
 'use client';
 import type { PrimitivePartProps } from '../parts.js';
 import { customizePart } from '../customization.js';
-/* PreviewStage. Single-image zoom stage with backdrop switch, zoom toolbar, and fit toggle. Host owns the media and the zoom value. */
 import type { ReactNode } from 'react';
 import { Digits } from '../../react/index.js';
 import { motionAttrs, type MotionProps } from '../motion.js';
 import { SegmentedControl } from '../SegmentedControl/SegmentedControl.js';
 import { SegmentedControlItem } from '../SegmentedControlItem/SegmentedControlItem.js';
-
-export type PreviewBackdrop = 'checker' | 'light' | 'dark';
 
 interface PreviewStageBaseProps extends MotionProps {
   className?: string;
@@ -49,9 +46,12 @@ export type PreviewStageProps = PreviewStageBaseProps & (
   | { viewportMode: 'container'; label?: never }
 );
 
+export type PreviewBackdrop = 'checker' | 'light' | 'dark';
+
 const BACKDROPS: PreviewBackdrop[] = ['checker', 'light', 'dark'];
 
 export function PreviewStage({ className, slotProps, label, viewportMode = 'region', backdrop = 'checker', onBackdropChange, backdropLabel = 'Preview backdrop', backdropNames, zoom = 1, onZoomChange, zoomStep = 0.25, maxZoom = 8, fitted = true, onFitChange, zoomInLabel = 'Zoom in', zoomOutLabel = 'Zoom out', zoomResetLabel = 'Reset zoom', fitLabel = 'Fit to viewport', children, caption, motion, entering, exiting }: PreviewStageProps) {
+  const isRegion = viewportMode === 'region';
   const shown = onZoomChange || onFitChange ? (
     <div className="cieo-stage-toolbar" {...customizePart(slotProps?.toolbar, "cieo-stage-toolbar", undefined)}>
       {onZoomChange ? (
@@ -72,12 +72,11 @@ export function PreviewStage({ className, slotProps, label, viewportMode = 'regi
   return (
     <figure className="cieo cieo-stage" {...motionAttrs({ motion, entering, exiting })} {...customizePart(slotProps?.root, "cieo cieo-stage", undefined, className)}>
       <div
-        role={viewportMode === 'region' ? 'region' : undefined}
-        aria-label={viewportMode === 'region' ? label : undefined}
-        tabIndex={viewportMode === 'region' ? 0 : -1}
+        role={isRegion ? 'region' : undefined}
+        aria-label={isRegion ? label : undefined}
+        tabIndex={isRegion ? 0 : -1}
         data-backdrop={backdrop}
         data-fitted={fitted || undefined}
-        className="cieo-stage-viewport"
         {...customizePart(slotProps?.viewport, "cieo-stage-viewport", undefined)}
       >
         <div className="cieo-stage-media" style={fitted ? undefined : { scale: String(zoom) }} {...customizePart(slotProps?.media, "cieo-stage-media", fitted ? undefined : { scale: String(zoom) })}>

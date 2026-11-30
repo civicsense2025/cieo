@@ -170,7 +170,7 @@ export { pollPercentages, pollAnnouncement, Poll, type PollOption, type PollProp
 export { Popover, type PopoverProps } from './Popover/Popover.js';
 export { cssUrl, Portrait, type PortraitProps } from './Portrait/Portrait.js';
 export { PowerSearch, type PowerSearchProps } from './PowerSearch/PowerSearch.js';
-export { PreviewStage, type PreviewBackdrop, type PreviewStageProps } from './PreviewStage/PreviewStage.js';
+export { PreviewStage, type PreviewStageProps, type PreviewBackdrop } from './PreviewStage/PreviewStage.js';
 export { ProgressBar, type ProgressBarProps } from './ProgressBar/ProgressBar.js';
 export { QuotedText, type QuotedTextProps } from './QuotedText/QuotedText.js';
 export { RadioGroup, Radio, type RadioGroupProps, type RadioProps, type RadioGroupSlotProps, type RadioSlotProps } from './RadioGroup/RadioGroup.js';

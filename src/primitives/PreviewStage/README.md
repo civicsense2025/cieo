@@ -14,11 +14,11 @@ Single-image zoom stage with backdrop switch, zoom toolbar, and fit toggle. Host
 
 ## Anatomy
 
-`figure`: a scrollable `region` viewport (`data-backdrop`, `data-fitted`) holding the media, a pill toolbar (zoom out, reset-to-100% with rolling `Digits` readout, zoom in, fit toggle), a `SegmentedControl` backdrop switch, and an optional caption slot for dimensions or status. Zoom paints through the CSS `scale` property on the base spring; reduced motion and `motion={false}` show the end state.
+`figure`: a scrollable viewport (`data-backdrop`, `data-fitted`) holding the media, a pill toolbar (zoom out, reset-to-100% with rolling `Digits` readout, zoom in, fit toggle), a `SegmentedControl` backdrop switch, and an optional caption slot for dimensions or status. Zoom paints through the CSS `scale` property on the base spring; reduced motion and `motion={false}` show the end state.
 
 ## Behavior
 
-All values are controlled. Zoom steps clamp to `[zoomStep, maxZoom]`; the reset button returns to 1. Panning is native scroll inside the focusable viewport. The checker ground reads theme tokens; the light/dark grounds are absolute white and black on purpose — they judge transparency, so they must not follow the theme.
+All values are controlled. Zoom steps clamp to `[zoomStep, maxZoom]`; the reset button returns to 1. The checker ground reads theme tokens; the light/dark grounds are absolute white and black on purpose — they judge transparency, so they must not follow the theme.
 
 ## Keyboard / accessibility
 
