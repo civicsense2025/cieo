@@ -32,6 +32,12 @@ test('a part shown inside its parent marks itself as the subject', { skip: !read
   }
 });
 
+test('PreviewStage docs infer an accessible label for the default region variant', { skip: !ready && 'dist is not built' }, async () => {
+  const render = createPreviewRenderer(root, scanPrimitives(root));
+  const { html } = await render('PreviewStage');
+  assert.match(html, /role="region" aria-label="Preview Stage" tabindex="0"/);
+});
+
 test('contexts only reference components that exist', () => {
   const entries = scanPrimitives(root);
   const names = new Set(entries.flatMap((e) => e.values));
@@ -66,4 +72,3 @@ test('every React snippet imports only real exports from real public subpaths', 
   }
   assert.deepEqual(broken, [], `broken snippet imports:\n${broken.join('\n')}`);
 });
-

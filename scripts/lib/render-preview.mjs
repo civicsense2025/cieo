@@ -7,6 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import ts from 'typescript';
 
 const noop = () => {};
 /** An inline picture keeps the page free of references to files that do not exist. */
@@ -50,10 +51,32 @@ export function createPreviewRenderer(root, entries) {
     return value;
   }
 
-  /** Required props of the component's TypeScript interface, filled with plausible demo values. */
+  function defaultUnionMembers(src, dir) {
+    const file = ts.createSourceFile(`${dir}.tsx`, src, ts.ScriptTarget.Latest, false, ts.ScriptKind.TSX);
+    const alias = file.statements.find((node) => ts.isTypeAliasDeclaration(node)
+      && node.name.text === `${dir}Props` && node.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword));
+    if (!alias) return [];
+    const members = (node) => {
+      if (ts.isParenthesizedTypeNode(node)) return members(node.type);
+      if (ts.isIntersectionTypeNode(node)) return node.types.flatMap(members);
+      if (ts.isTypeLiteralNode(node)) return node.members;
+      if (!ts.isUnionTypeNode(node)) return [];
+      const defaults = node.types.filter((branch) => ts.isTypeLiteralNode(branch)
+        && branch.members.some((m) => ts.isPropertySignature(m) && m.questionToken && m.type && ts.isLiteralTypeNode(m.type)));
+      return defaults.length === 1 ? defaults[0].members : [];
+    };
+    return members(alias.type).filter((m) => ts.isPropertySignature(m) && !m.questionToken && ts.isIdentifier(m.name) && m.type)
+      .map((m) => [m.name.text, m.type.getText(file)]);
+  }
+
+  /** Required props of the default component variant, filled with plausible demo values. */
   function inferProps(dir) {
     const src = readFileSync(`${root}/src/primitives/${dir}/${dir}.tsx`, 'utf8');
-    const body = src.match(new RegExp(`export interface ${dir}Props[^{]*\\{([\\s\\S]*?)\\n\\}`))?.[1] ?? '';
+    const body = src.match(new RegExp(`export interface ${dir}Props[^{]*\\{([\\s\\S]*?)\\n\\}`))?.[1];
+    if (body === undefined && !src.includes(`export type ${dir}Props`)) return {};
+    if (body === undefined) return Object.fromEntries(defaultUnionMembers(src, dir)
+      .filter(([name]) => name !== 'children')
+      .map(([name, type]) => [name, sample(dir, name, type)]));
     const props = {};
     for (const m of body.matchAll(/^ {2}(\w+)(\??):\s*([^;\n]+);/gm)) {
       const [, name, optional, type] = m;
