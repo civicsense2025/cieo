@@ -1,5 +1,8 @@
 # Site changelog
 
+## 2026-12-06
+- Apple comment threads draw replies like Threads: a 2 pt connector drops from the parent's avatar and turns into each reply through a rounded elbow, continuing only when another reply follows. Avatar gains a name-derived tint, a surface ring with a hairline, and an optional corner badge such as a pin number.
+
 ## 2026-11-26
 - New part: FilterBuilder edits a table's filter rules inline. Each rule picks a property, an operator and a value that fits the property's type, and the page shows the rules working.
 

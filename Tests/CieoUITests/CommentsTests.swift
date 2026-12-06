@@ -598,3 +598,56 @@ final class CommentsTests: XCTestCase {
         .padding()
     }
 }
+
+final class CommentRailGeometryTests: XCTestCase {
+    private let metrics = ComponentMetrics()
+
+    func testThreadsLeadWith34AndRepliesUse26WithA13Elbow() {
+        let top = CommentRailGeometry(metrics: metrics, depth: 0)
+        let reply = CommentRailGeometry(metrics: metrics, depth: 1)
+        XCTAssertEqual(top.avatar, 34)
+        XCTAssertEqual(reply.avatar, 26)
+        XCTAssertEqual(reply.parentAvatar, 34)
+        XCTAssertEqual(reply.radius, 13)
+        XCTAssertEqual(reply.lineWidth, 2)
+    }
+
+    func testTheConnectorRunsDownTheParentAvatarCentreLine() {
+        let reply = CommentRailGeometry(metrics: metrics, depth: 1)
+        XCTAssertEqual(reply.railX, -(metrics.medium + 17))
+        XCTAssertEqual(reply.avatarCenterY, metrics.compact + 13)
+        XCTAssertLessThan(reply.railX, reply.avatarLeft)
+        let deeper = CommentRailGeometry(metrics: metrics, depth: 2)
+        XCTAssertEqual(deeper.parentAvatar, 26, "below a reply the parent is a reply avatar")
+    }
+
+    func testDynamicTypeGrowsTheGeometryUpToTwiceAndNeverShrinks() {
+        XCTAssertEqual(CommentRailGeometry(metrics: metrics, depth: 1, textScale: 1.5).avatar, 39)
+        XCTAssertEqual(CommentRailGeometry(metrics: metrics, depth: 1, textScale: 9).avatar, 52)
+        XCTAssertEqual(CommentRailGeometry(metrics: metrics, depth: 1, textScale: 0.5).avatar, 26)
+        XCTAssertEqual(CommentRailGeometry(metrics: metrics, depth: 1, textScale: .nan).radius, 13)
+    }
+
+    func testOnlyRightToLeftMirrors() {
+        XCTAssertTrue(CommentRailGeometry.mirrors(.rightToLeft))
+        XCTAssertFalse(CommentRailGeometry.mirrors(.leftToRight))
+    }
+
+    func testTheElbowMirrorsAboutTheRowAndRunsOnOnlyWithANextSibling() {
+        let g = CommentRailGeometry(metrics: metrics, depth: 1)
+        let rect = CGRect(x: 0, y: 0, width: 300, height: 100)
+        let ltr = RailElbow(geometry: g, continues: false, mirrored: false).path(in: rect).boundingRect
+        let rtl = RailElbow(geometry: g, continues: false, mirrored: true).path(in: rect).boundingRect
+        XCTAssertEqual(ltr.minX, g.railX, accuracy: 0.01)
+        XCTAssertEqual(rtl.maxX, rect.maxX - g.railX, accuracy: 0.01)
+        XCTAssertEqual(ltr.maxY, g.avatarCenterY, accuracy: 0.01, "ends at the reply avatar when no sibling follows")
+        let more = RailElbow(geometry: g, continues: true, mirrored: false).path(in: rect).boundingRect
+        XCTAssertEqual(more.maxY, rect.maxY, accuracy: 0.01, "runs on to the next sibling")
+    }
+
+    func testCustomMetricsDriveTheGeometryAndBadInputFallsBack() {
+        let custom = ComponentMetrics(threadAvatar: 40, threadReplyAvatar: 30, threadElbowRadius: 10)
+        XCTAssertEqual(CommentRailGeometry(metrics: custom, depth: 1).avatar, 30)
+        XCTAssertEqual(CommentRailGeometry(metrics: ComponentMetrics(threadAvatar: .nan), depth: 0).avatar, 34)
+    }
+}
