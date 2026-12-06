@@ -48,11 +48,8 @@ final class AvatarTests: XCTestCase {
     func testVoiceOverReadsTheNameOnceAsAnImage() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let source = try String(contentsOf: root.appendingPathComponent("Sources/CieoUI/Atoms/Avatar.swift"), encoding: .utf8)
-        XCTAssertTrue(source.contains("""
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(verbatim: name))
-                .accessibilityAddTraits(.isImage)
-        """))
+        let pinned = [".accessibilityElement(children: .ignore)", ".accessibilityLabel(Text(verbatim: name))", ".accessibilityAddTraits(.isImage)"]
+        XCTAssertTrue(source.contains(pinned.joined(separator: "\n            ")))
     }
 
     // MARK: Rendering
@@ -98,5 +95,44 @@ final class AvatarTests: XCTestCase {
         let seen = SeenBy(people: people).environment(\.avatarImageLoader, Self.redLoader)
         XCTAssertTrue(ComponentIconTests.containsRed(try image(seen)))
         XCTAssertEqual(GroupAvatar.groupAvatarLabel(people.map(\.name)), "Ava and Ben", "the group's spoken label is unchanged")
+    }
+}
+
+final class AvatarThreadTests: XCTestCase {
+    func testNameHueIsStableCaseBlindAndInRange() {
+        XCTAssertEqual(Avatar.nameHue(for: "Earl Warren"), Avatar.nameHue(for: "  earl warren "))
+        XCTAssertEqual(Avatar.nameHue(for: "Earl Warren"), Avatar.nameHue(for: "Earl Warren"))
+        XCTAssertNotEqual(Avatar.nameHue(for: "Earl Warren"), Avatar.nameHue(for: "Ruth Ginsburg"))
+        for name in ["", "A", "Élodie", "名前"] {
+            let hue = Avatar.nameHue(for: name)
+            XCTAssertTrue((0..<1).contains(hue), name)
+        }
+    }
+
+    func testBadgeSpeaksItsOwnTextAndDefaultsToTheDrawnText() {
+        XCTAssertEqual(AvatarBadge("3", spoken: "Pin 3").spoken, "Pin 3")
+        XCTAssertEqual(AvatarBadge("3").spoken, "3")
+        XCTAssertGreaterThanOrEqual(Avatar.badgeDiameter(face: 20), 14)
+        XCTAssertEqual(Avatar.badgeDiameter(face: 100), 40)
+    }
+
+    func testTheNameIsTheLabelAndTheBadgeIsTheValue() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let source = try String(contentsOf: root.appendingPathComponent("Sources/CieoUI/Atoms/Avatar.swift"), encoding: .utf8)
+        XCTAssertTrue(source.contains(".accessibilityLabel(Text(verbatim: name))"))
+        XCTAssertTrue(source.contains(".accessibilityValue(Text(verbatim: badge?.spoken ?? \"\"))"))
+    }
+
+    @MainActor
+    func testWithoutAPhotoTheInitialsShowAndTheSizeIsKept() throws {
+        let nilPhoto = Avatar(name: "Earl Warren", imageURL: nil, size: .points(40), tone: .name, badge: AvatarBadge("3"))
+        let image = try XCTUnwrap(ImageRenderer(content: nilPhoto).cgImage)
+        XCTAssertEqual(image.width, 40, "ring and badge draw outside the face without resizing it")
+    }
+
+    @MainActor
+    func testFillTakesTheFrameItIsGiven() throws {
+        let image = try XCTUnwrap(ImageRenderer(content: Avatar(name: "Ava", size: .fill).frame(width: 26, height: 26)).cgImage)
+        XCTAssertEqual(image.width, 26)
     }
 }

@@ -109,6 +109,12 @@ public struct ComponentMetrics {
     public let ring: CGFloat
     /// A link card's square thumbnail.
     public let thumbnail: CGFloat
+    /// The leading person's picture in a comment thread.
+    public let threadAvatar: CGFloat
+    /// A reply's picture in a comment thread.
+    public let threadReplyAvatar: CGFloat
+    /// The radius of the elbow that turns a thread's connector into a reply.
+    public let threadElbowRadius: CGFloat
 
     public init(tight: CGFloat = 4, compact: CGFloat = 8, snug: CGFloat = 10, medium: CGFloat = 12, standard: CGFloat = 16,
                 loose: CGFloat = 20, section: CGFloat = 24, corner: CGFloat = 12, touchTarget: CGFloat = 44,
@@ -116,7 +122,8 @@ public struct ComponentMetrics {
                 avatar: CGFloat = 36, avatarSmall: CGFloat = 24, rail: CGFloat = 2, ring: CGFloat = 24,
                 thumbnail: CGFloat = 88, cornerSmall: CGFloat = 8, cornerSurface: CGFloat = 16,
                 cornerPill: CGFloat = 9999, controlXS: CGFloat = 28, controlSmall: CGFloat = 32,
-                controlHeight: CGFloat = 40, controlLarge: CGFloat = 48, controlXL: CGFloat = 52) {
+                controlHeight: CGFloat = 40, controlLarge: CGFloat = 48, controlXL: CGFloat = 52,
+                threadAvatar: CGFloat = 34, threadReplyAvatar: CGFloat = 26, threadElbowRadius: CGFloat = 13) {
         self.tight = Self.dimension(tight, fallback: 4)
         self.compact = Self.dimension(compact, fallback: 8)
         self.snug = Self.dimension(snug, fallback: 10)
@@ -143,6 +150,9 @@ public struct ComponentMetrics {
         self.rail = Self.dimension(rail, fallback: 2)
         self.ring = Self.dimension(ring, fallback: 24)
         self.thumbnail = Self.dimension(thumbnail, fallback: 88)
+        self.threadAvatar = Self.dimension(threadAvatar, fallback: 34)
+        self.threadReplyAvatar = Self.dimension(threadReplyAvatar, fallback: 26)
+        self.threadElbowRadius = Self.dimension(threadElbowRadius, fallback: 13)
     }
 
     /// Builds `ComponentMetrics` from Cieo's density and corner profiles.

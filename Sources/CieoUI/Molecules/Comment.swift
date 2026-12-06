@@ -22,6 +22,8 @@ public struct Comment<Avatar: View, Content: View>: View {
     @Environment(\.renderPolicy) private var policy
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.commentHasNextSibling) private var hasNextSibling
+    @Environment(\.layoutDirection) private var layoutDirection
+    @ScaledMetric private var textScale: CGFloat = 1
     @SwiftUI.State private var tinted: Bool
     @SwiftUI.State private var arrived: Bool
 
@@ -103,8 +105,8 @@ public struct Comment<Avatar: View, Content: View>: View {
 
     // MARK: Body
 
-    private var avatarSize: CGFloat { depth == 0 ? metrics.avatar : metrics.avatarSmall }
-    private var parentAvatarSize: CGFloat { depth <= 1 ? metrics.avatar : metrics.avatarSmall }
+    private var geometry: CommentRailGeometry { CommentRailGeometry(metrics: metrics, depth: depth, textScale: textScale) }
+    private var avatarSize: CGFloat { geometry.avatar }
     private var hasRail: Bool { Self.commentHasRail(railed: railed, hasReplies: repliesSlot != nil) }
 
     public var body: some View {
@@ -138,12 +140,12 @@ public struct Comment<Avatar: View, Content: View>: View {
                 if state == .deleted {
                     Color.clear
                 } else {
-                    avatar.clipShape(.circle)
+                    avatar
                 }
             }
             .frame(width: avatarSize, height: avatarSize)
             if hasRail {
-                Capsule().fill(theme.track).frame(width: metrics.rail).frame(maxHeight: .infinity)
+                Capsule().fill(theme.track).frame(width: geometry.lineWidth).frame(maxHeight: .infinity)
                     .accessibilityHidden(true)
             }
         }
@@ -200,21 +202,15 @@ public struct Comment<Avatar: View, Content: View>: View {
         }
     }
 
-    /// The rail's curve from the parent's rail into this comment's avatar, with the straight run on to the
-    /// next sibling when there is one.
+    /// The connector's elbow into this comment's avatar, with the straight run on to the next sibling when
+    /// there is one.
     @ViewBuilder
     private var elbow: some View {
         if depth > 0 {
-            RailElbow(
-                railX: -(metrics.medium + parentAvatarSize / 2),
-                avatarCenterY: metrics.compact + avatarSize / 2,
-                avatarLeft: -metrics.tight,
-                radius: metrics.standard,
-                continues: hasNextSibling
-            )
-            .stroke(theme.track, style: StrokeStyle(lineWidth: metrics.rail, lineCap: .round))
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+            RailElbow(geometry: geometry, continues: hasNextSibling, mirrored: CommentRailGeometry.mirrors(layoutDirection))
+                .stroke(theme.track, style: StrokeStyle(lineWidth: geometry.lineWidth, lineCap: .round))
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
         }
     }
 
@@ -234,30 +230,5 @@ public extension Comment where Content == EmptyView {
          @ViewBuilder avatar: () -> Avatar) {
         self.init(author: author, authorHref: authorHref, time: time, date: date, state: state, depth: depth,
                   railed: railed, entering: entering, avatar: avatar, content: { EmptyView() })
-    }
-}
-
-/// The curve that leaves a parent's rail, turns into a reply's avatar, and optionally runs on down.
-struct RailElbow: Shape {
-    let railX: CGFloat
-    let avatarCenterY: CGFloat
-    let avatarLeft: CGFloat
-    let radius: CGFloat
-    let continues: Bool
-
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        let r = Swift.max(0, Swift.min(radius, avatarCenterY, avatarLeft - railX))
-        let x = rect.minX + railX
-        path.move(to: CGPoint(x: x, y: rect.minY))
-        path.addLine(to: CGPoint(x: x, y: rect.minY + avatarCenterY - r))
-        path.addQuadCurve(to: CGPoint(x: x + r, y: rect.minY + avatarCenterY),
-                          control: CGPoint(x: x, y: rect.minY + avatarCenterY))
-        path.addLine(to: CGPoint(x: rect.minX + avatarLeft, y: rect.minY + avatarCenterY))
-        if continues {
-            path.move(to: CGPoint(x: x, y: rect.minY + avatarCenterY - r))
-            path.addLine(to: CGPoint(x: x, y: rect.maxY))
-        }
-        return path
     }
 }

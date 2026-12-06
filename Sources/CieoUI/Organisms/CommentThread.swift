@@ -79,6 +79,8 @@ public struct CommentThread<Node: CommentTreeNode, Row: View>: View {
         @Environment(\.componentMetrics) private var metrics
         @Environment(\.renderPolicy) private var policy
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
+        @Environment(\.layoutDirection) private var layoutDirection
+        @ScaledMetric private var textScale: CGFloat = 1
         let shared: Shared
         let parent: Node?
         let entries: [Node]
@@ -102,24 +104,24 @@ public struct CommentThread<Node: CommentTreeNode, Row: View>: View {
         }
 
         private func moreButton(_ hidden: Int) -> some View {
-            Button {
+            let geometry = CommentRailGeometry(metrics: metrics, depth: depth, textScale: textScale)
+            return Button {
                 guard let parent else { return }
                 withMotion(.soft, reduceMotion: reduceMotion || !policy.allowsMotion) { shared.reveal(parent.id) }
                 AccessibilityNotification.LayoutChanged().post()
             } label: {
                 Text(shared.moreLabel(hidden)).font(typography.strongDetail).foregroundStyle(theme.accent)
                     .frame(minHeight: metrics.touchTarget, alignment: .leading)
-                    .padding(.leading, metrics.avatarSmall + metrics.medium)
+                    .padding(.leading, geometry.avatar + metrics.medium)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
             .background(alignment: .topLeading) {
                 if depth > 0 {
-                    RailElbow(railX: -(metrics.medium + (depth <= 1 ? metrics.avatar : metrics.avatarSmall) / 2),
-                              avatarCenterY: metrics.touchTarget / 2, avatarLeft: metrics.avatarSmall,
-                              radius: metrics.standard, continues: false)
-                        .stroke(theme.track, style: StrokeStyle(lineWidth: metrics.rail, lineCap: .round))
+                    RailElbow(geometry: geometry, centerY: metrics.touchTarget / 2, continues: false,
+                              mirrored: CommentRailGeometry.mirrors(layoutDirection))
+                        .stroke(theme.track, style: StrokeStyle(lineWidth: geometry.lineWidth, lineCap: .round))
                         .allowsHitTesting(false).accessibilityHidden(true)
                 }
             }
