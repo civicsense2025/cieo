@@ -1,8 +1,15 @@
 import type { PrimitivePartProps } from '../parts.js';
 import type { ReactNode } from 'react';
 import { type MotionProps } from '../motion.js';
+export type PreviewStageProps = PreviewStageBaseProps & ({
+    viewportMode?: 'region';
+    label: string;
+} | {
+    viewportMode: 'container';
+    label?: never;
+});
 export type PreviewBackdrop = 'checker' | 'light' | 'dark';
-export interface PreviewStageProps extends MotionProps {
+interface PreviewStageBaseProps extends MotionProps {
     className?: string;
     slotProps?: {
         root?: PrimitivePartProps;
@@ -11,8 +18,6 @@ export interface PreviewStageProps extends MotionProps {
         toolbar?: PrimitivePartProps;
         zoom?: PrimitivePartProps;
     };
-    /** Accessible name for the preview region (e.g. "Vector result"). Required. */
-    label: string;
     /** Backdrop behind transparent artwork. Defaults to checker. */
     backdrop?: PreviewBackdrop;
     /** Called with the picked backdrop. Omit to hide the backdrop switch. */
@@ -46,4 +51,5 @@ export interface PreviewStageProps extends MotionProps {
     /** Dimensions or status line under the toolbar. */
     caption?: ReactNode;
 }
-export declare function PreviewStage({ className, slotProps, label, backdrop, onBackdropChange, backdropLabel, backdropNames, zoom, onZoomChange, zoomStep, maxZoom, fitted, onFitChange, zoomInLabel, zoomOutLabel, zoomResetLabel, fitLabel, children, caption, motion, entering, exiting }: PreviewStageProps): import("react/jsx-runtime").JSX.Element;
+export declare function PreviewStage({ className, slotProps, label, viewportMode, backdrop, onBackdropChange, backdropLabel, backdropNames, zoom, onZoomChange, zoomStep, maxZoom, fitted, onFitChange, zoomInLabel, zoomOutLabel, zoomResetLabel, fitLabel, children, caption, motion, entering, exiting }: PreviewStageProps): import("react/jsx-runtime").JSX.Element;
+export {};
