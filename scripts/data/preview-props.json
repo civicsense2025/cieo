@@ -1328,6 +1328,9 @@
    "hint": "PNG or JPEG · 25 MB max"
   }
  },
+ "PreviewStage": {
+  "props": { "label": "Preview Stage" }
+ },
  "PaletteSwatches": {
   "props": {
    "label": "Accent color",

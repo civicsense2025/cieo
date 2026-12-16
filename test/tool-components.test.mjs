@@ -90,6 +90,7 @@ test('PreviewStage regions, toolbar, and backdrop switch render with names', () 
   }));
   assert.match(html, /role="region"/);
   assert.match(html, /aria-label="Vector result"/);
+  assert.match(html, /tabindex="0"/i);
   assert.match(html, /aria-label="Zoom in"/);
   assert.match(html, /aria-label="Zoom out"/);
   assert.match(html, /aria-label="Reset zoom"/);
@@ -99,6 +100,14 @@ test('PreviewStage regions, toolbar, and backdrop switch render with names', () 
   const code = src('PreviewStage');
   assert.ok(code.includes('SegmentedControl'), 'backdrop reuses the segmented control');
   assert.ok(code.includes('Digits'), 'zoom readout rolls');
+});
+
+test('PreviewStage container viewport is programmatically focusable without a landmark or tab stop', () => {
+  const html = renderToStaticMarkup(h(PreviewStage, {
+    viewportMode: 'container', slotProps: { viewport: { 'data-preview-container': true } }, children: 'art',
+  }));
+  assert.match(html, /<div(?=[^>]*tabindex="-1")(?=[^>]*data-preview-container="true")[^>]*>/i);
+  assert.doesNotMatch(html, /role="region"|aria-label=|tabindex="0"/i);
 });
 
 test('Toast announces once and names its dismiss', () => {

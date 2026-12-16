@@ -35,7 +35,7 @@ threading.Thread(target=srv.serve_forever, daemon=True).start()
 base = f'http://127.0.0.1:{srv.server_port}'
 
 names = lambda folder: sorted(f.stem for f in (out / folder).glob('*.html') if f.stem != 'index')
-pages = ['/', '/components/Button', '/components/Grid', '/components/AuthEmailField', '/components/Dialog', '/components/Toast',
+pages = ['/', '/components/Button', '/components/Grid', '/components/AuthEmailField', '/components/Dialog', '/components/Toast', '/components/PreviewStage',
          '/composites/'] + [f'/composites/{n}' for n in names('composites')] + \
         ['/foundations/'] + [f'/foundations/{n}' for n in names('foundations')] + \
         ['/recipes/', '/docs/studio/', '/pricing', '/contact']
@@ -124,6 +124,26 @@ def search_checks(pg):
             check(pg.evaluate("document.activeElement?.hasAttribute('data-search-open')"), f'{combo}: focus did not return to the search button')
 
 
+def preview_stage_mode_checks(pg):
+    viewport = pg.locator('#panel-preview > .cieo-stage .cieo-stage-viewport')
+    mode = pg.locator('select[data-prop-knob="viewportMode"]')
+    code = pg.locator('[data-code]')
+    name = viewport.get_attribute('aria-label')
+    check(name == 'Preview Stage' and viewport.get_attribute('role') == 'region' and viewport.evaluate('(el) => el.tabIndex') == 0,
+          'PreviewStage default viewport must be a named, tabbable region')
+    mode.select_option('container')
+    check(viewport.get_attribute('role') is None and viewport.get_attribute('aria-label') is None and viewport.evaluate('(el) => el.tabIndex') == -1,
+          'PreviewStage container viewport must omit landmark semantics and the Tab stop')
+    viewport.focus()
+    check(viewport.evaluate('(el) => document.activeElement === el'), 'PreviewStage container must remain programmatically focusable')
+    check('viewportMode="container"' in code.text_content() and 'label=' not in code.text_content(), 'PreviewStage container snippet must omit label')
+    for value in ('region', ''):
+        mode.select_option(value)
+        check(viewport.get_attribute('role') == 'region' and viewport.get_attribute('aria-label') == name and viewport.evaluate('(el) => el.tabIndex') == 0,
+              f'PreviewStage {value or "default"} selection must restore the original region')
+        check('label=' in code.text_content(), 'PreviewStage region snippet must include a label')
+
+
 with sync_playwright() as p:
     browser = p.chromium.launch()
     try:
@@ -135,6 +155,8 @@ with sync_playwright() as p:
                 except Exception:
                     problems.append(f'{url}: the page script never finished loading')
                 else:
+                    if url == '/components/PreviewStage':
+                        preview_stage_mode_checks(pg)
                     tabs_on_component(pg)
             if url == '/':
                 search_checks(pg)
