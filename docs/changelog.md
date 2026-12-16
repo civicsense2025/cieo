@@ -1,5 +1,8 @@
 # Site changelog
 
+## 2026-12-06
+- Apple comment threads draw replies like Threads: a 2 pt connector drops from the parent's avatar and turns into each reply through a rounded elbow, continuing only when another reply follows. Avatar gains a name-derived tint, a surface ring with a hairline, and an optional corner badge such as a pin number.
+
 ## 2026-11-30
 - PreviewStage can leave the Tab stop and landmark to its media while keeping the viewport available for programmatic focus.
 

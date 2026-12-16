@@ -31,7 +31,8 @@ struct CommentsExamples: View {
             Specimen(title: "Comment thread") {
                 CommentThread(label: "Comments", items: CommentTree.buildCommentTree(flat: posts), expanded: $expanded,
                               newIDs: ["3"], branchLabel: { "Replies to \($0.item.author)" }) { node, depth, replies in
-                    Comment(author: node.item.author, time: node.item.time, depth: depth, avatar: { Circle().fill(.gray) },
+                    Comment(author: node.item.author, time: node.item.time, depth: depth,
+                            avatar: { Avatar(name: node.item.author, size: .fill, tone: .name, badge: node.id == "1" ? AvatarBadge("3", spoken: "Pin 3") : nil) },
                             content: { RichText(node.item.text, mentionURL: { "https://example.com/u/\($0)" }, tagURL: { "https://example.com/t/\($0)" }) })
                         .badge { if node.id == "1" { VerifiedBadge(size: .sm) } }
                         .context { if node.id == "1" { Text("midterms 2026") } }
