@@ -45,6 +45,23 @@ for (const script of ['build-library.mjs', 'build-catalog.mjs', 'build-collectio
     }
   });
 }
+test('build-library.mjs escapes a closing script tag inside inlined recipe code', () => {
+  const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'cieo-library-'));
+  fs.mkdirSync(path.join(sandbox, 'scripts'));
+  fs.copyFileSync(path.join(root, 'scripts/build-library.mjs'), path.join(sandbox, 'scripts/build-library.mjs'));
+  fs.cpSync(path.join(root, 'scripts/lib'), path.join(sandbox, 'scripts/lib'), { recursive: true });
+  fs.cpSync(path.join(root, 'atoms/web'), path.join(sandbox, 'atoms/web'), { recursive: true });
+  const first = JSON.parse(fs.readFileSync(path.join(sandbox, 'atoms/web/blocks.json'), 'utf8'))[0];
+  fs.appendFileSync(path.join(sandbox, 'atoms/web', first), '\nconst __probe = "</script><b>x</b>";\n');
+  const target = path.join(sandbox, 'out.html');
+  const result = spawnSync(process.execPath, [path.join(sandbox, 'scripts/build-library.mjs'), target], { cwd: sandbox, encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  const html = fs.readFileSync(target, 'utf8');
+  assert.ok(html.includes('const __probe = "<\\/script><b>x</b>";'));
+  assert.ok(!html.includes('"</script><b>x</b>"'));
+  fs.rmSync(sandbox, { recursive: true, force: true });
+});
+
 test('build-workbench.mjs inlines every recipe in order, each tagged with its source file', () => {
   const html = build('build-workbench.mjs', path.join(temporary, 'workbench.html'));
   const blocks = JSON.parse(fs.readFileSync(path.join(root, 'atoms/web/blocks.json'), 'utf8'));

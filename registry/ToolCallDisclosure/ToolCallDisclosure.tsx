@@ -27,9 +27,9 @@ export function ToolCallDisclosure({ className, slotProps, call, children }: Too
   return (
     <details className="cieo cieo-p-tool-call-disclosure" data-phase={call.phase} {...customizePart(slotProps?.root, "cieo cieo-p-tool-call-disclosure", undefined, className)}>
       <summary>
-        <StatusDot status={TONES[call.phase]} />
+        <StatusDot status={Object.hasOwn(TONES, call.phase) ? TONES[call.phase] : 'default'} />
         <span data-name>{call.name}</span>
-        <span data-phase-text>{TOOL_PHASE_WORDS[call.phase]}</span>
+        <span data-phase-text>{Object.hasOwn(TOOL_PHASE_WORDS, call.phase) ? TOOL_PHASE_WORDS[call.phase] : call.phase}</span>
       </summary>
       <div data-body>
         {call.summary ? <p data-summary>{call.summary}</p> : null}

@@ -2,11 +2,12 @@
 // Reassembles docs/library.html from atoms/web (shell, runtime and every block, in blocks.json order).
 import fs from 'node:fs';
 import path from 'node:path';
+import { assertBlockPaths } from './lib/blocks.mjs';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const dir = path.join(root, 'atoms/web');
 const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
-const blocks = JSON.parse(read('blocks.json'));
+const blocks = assertBlockPaths(JSON.parse(read('blocks.json')));
 
 // Captions: recipe demos keep a trailing `<div class="hint">…</div>` inside
 // their stage HTML. The build lifts trailing plain-text hints out of the
@@ -54,7 +55,8 @@ const CAPTION_JS = `
 })();
 `;
 const before = read('shell.library.before.html').replace('</style>', () => `${CAPTION_CSS}</style>`);
-const html = before + read('runtime.core.js') + blocks.map((f) => read(f)).join('') + read('runtime.library.page.js') + CAPTION_JS + read('shell.after.html');
+const scriptSafe = (source) => source.replace(/<\/script/gi, '<\\/script');
+const html = before + scriptSafe(read('runtime.core.js')) + blocks.map((f) => scriptSafe(read(f))).join('') + scriptSafe(read('runtime.library.page.js')) + scriptSafe(CAPTION_JS) + read('shell.after.html');
 const out = process.argv[2] ?? path.join(root, 'docs/library.html');
 fs.mkdirSync(path.dirname(out), { recursive: true });
 fs.writeFileSync(out, html);

@@ -38,6 +38,15 @@ public final class ToastQueueModel {
 
     public var visibleItems: [Item] { Array(items.prefix(maxVisible)) }
 
+    /// Longest toast duration kept; larger values are clamped so deadlines and sleep durations stay representable.
+    private static let maxDuration: TimeInterval = 1_000_000_000
+    /// Largest clock reading treated as a real monotonic time; anything else falls back to system uptime.
+    private static let maxClock: TimeInterval = 1_000_000_000_000
+
+    private static func safeNow(_ now: TimeInterval) -> TimeInterval {
+        now.isFinite && abs(now) <= maxClock ? now : ProcessInfo.processInfo.systemUptime
+    }
+
     @discardableResult
     public func enqueue(
         id: UUID = UUID(),
@@ -48,7 +57,8 @@ public final class ToastQueueModel {
         duration: TimeInterval = 4.0,
         now: TimeInterval = ProcessInfo.processInfo.systemUptime
     ) -> UUID {
-        let safeDuration = duration.isFinite && duration > 0 ? duration : 4.0
+        let safeDuration = duration.isFinite && duration > 0 ? min(duration, Self.maxDuration) : 4.0
+        let safeNow = Self.safeNow(now)
         nextSequence += 1
         let item = Item(
             id: id,
@@ -70,16 +80,17 @@ public final class ToastQueueModel {
         if items.count > maxCapacity {
             items.removeLast(items.count - maxCapacity)
         }
-        reconcileDeadlines(at: now)
+        reconcileDeadlines(at: safeNow)
         return id
     }
 
     public func pause(at now: TimeInterval = ProcessInfo.processInfo.systemUptime) {
         guard !isPaused else { return }
         isPaused = true
+        let safeNow = Self.safeNow(now)
         for index in items.indices {
             if let deadline = items[index].deadline {
-                items[index].remaining = max(0, deadline - now)
+                items[index].remaining = max(0, deadline - safeNow)
                 items[index].deadline = nil
             }
         }
@@ -88,21 +99,22 @@ public final class ToastQueueModel {
     public func resume(at now: TimeInterval = ProcessInfo.processInfo.systemUptime) {
         guard isPaused else { return }
         isPaused = false
-        reconcileDeadlines(at: now)
+        reconcileDeadlines(at: Self.safeNow(now))
     }
 
     public func tick(at now: TimeInterval = ProcessInfo.processInfo.systemUptime) {
         guard !isPaused else { return }
+        let safeNow = Self.safeNow(now)
         items.removeAll { item in
             guard let deadline = item.deadline else { return false }
-            return deadline <= now
+            return deadline <= safeNow
         }
-        reconcileDeadlines(at: now)
+        reconcileDeadlines(at: safeNow)
     }
 
     public func dismiss(id: UUID, at now: TimeInterval = ProcessInfo.processInfo.systemUptime) {
         items.removeAll { $0.id == id }
-        reconcileDeadlines(at: now)
+        reconcileDeadlines(at: Self.safeNow(now))
     }
 
     /// A toast's clock runs only while it is visible and the queue is not paused; toasts pushed out of view freeze, promoted ones start.
@@ -121,7 +133,8 @@ public final class ToastQueueModel {
     @discardableResult
     public func dismissIfFlicked(id: UUID, translation: CGFloat, velocity: CGFloat, distanceThreshold: CGFloat = 56) -> Bool {
         let fastEnough = velocity.isFinite && abs(velocity) >= dismissVelocityThreshold
-        let farEnough = translation.isFinite && abs(translation) >= distanceThreshold
+        let threshold = distanceThreshold.isFinite ? max(0, distanceThreshold) : 56
+        let farEnough = translation.isFinite && abs(translation) > 0 && abs(translation) >= threshold
         guard fastEnough || farEnough else { return false }
         let before = items.count
         dismiss(id: id)

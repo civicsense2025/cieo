@@ -2,6 +2,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
+import { createElement as h } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { Skeleton } from '../dist/primitives/Skeleton/Skeleton.js';
+import { Heading } from '../dist/primitives/Heading/Heading.js';
 
 const COMPS = [
   { name: 'Avatar', id: 'core.avatar', marker: /cieo-p-avatar-one/ },
@@ -71,11 +75,26 @@ test('Timer formats mm:ss with zero-padded PT duration', () => {
   assert.match(src, /<time/);
 });
 
+test('Skeleton clamps invalid line counts to 1–12', () => {
+  for (const [lines, bars] of [[-1, 1], [2.5, 2], [Number.NaN, 3], [Number.POSITIVE_INFINITY, 3], [13, 12], [1e9, 12]]) {
+    const html = renderToStaticMarkup(h(Skeleton, { lines }));
+    assert.equal((html.match(/class="cieo-p-skeleton-line"/g) || []).length, bars, String(lines));
+  }
+});
+
 test('Skeleton CSS pulses with a prefers-reduced-motion guard', () => {
   const css = readFileSync('design/styles/primitives/skeleton.css', 'utf8');
   assert.match(css, /@keyframes/);
   assert.match(css, /prefers-reduced-motion/);
   assert.match(css, /animation:\s*none/);
+});
+
+test('Heading falls back to h2 for an invalid level', () => {
+  for (const level of [0, 7, Number.NaN, '2><img src=x>']) {
+    const html = renderToStaticMarkup(h(Heading, { level }, 'Title'));
+    assert.match(html, /^<h2 data-level="2"/);
+    assert.doesNotMatch(html, /<h0|<h7|<hNaN|<img/);
+  }
 });
 
 test('Heading CSS scales per data-level with zero margin', () => {

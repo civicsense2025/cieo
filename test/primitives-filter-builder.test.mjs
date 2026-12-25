@@ -27,6 +27,12 @@ const optionValues = (html) => [...html.matchAll(/<option\b[^>]*\bvalue="([^"]*)
 const optionLabel = (html, value) => html.match(new RegExp(`<option\\b[^>]*\\bvalue="${value}"[^>]*>([^<]*)</option>`))?.[1];
 const operatorValues = (html) => optionValues(html).filter((v) => ALL_OPERATORS.has(v));
 
+test('FilterBuilder renders an unknown property type without throwing', () => {
+  const html = render({ properties: [{ id: 'x', name: 'Mystery', type: 'bogus' }], value: [{ property: 'x', operator: 'contains', value: 'a' }] });
+  assert.match(html, /Mystery/);
+  assert.match(html, /Choose an operator/);
+});
+
 test('an empty list shows the empty state and an add control, and no rows', () => {
   const html = render();
   assert.match(html, /Every row is shown/);

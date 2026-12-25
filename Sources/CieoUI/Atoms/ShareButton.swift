@@ -37,10 +37,10 @@ public struct ShareButton: View {
         self.init(URL(string: urlString), subject: subject, message: message, label: label, display: display)
     }
 
-    /// True only for absolute http and https URLs; anything else (javascript:, data:, relative paths) is never shared.
+    /// True only for absolute http and https URLs without embedded credentials; anything else (javascript:, data:, relative paths, user:password@host) is never shared.
     public static func isShareableURL(_ url: URL) -> Bool {
         guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else { return false }
-        return url.host?.isEmpty == false
+        return url.host?.isEmpty == false && url.user == nil && url.password == nil
     }
 
     public static func isShareableURL(_ string: String) -> Bool {

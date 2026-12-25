@@ -299,6 +299,15 @@ final class MessagingFeedbackTests: XCTestCase {
         XCTAssertEqual(ActivityItem<EmptyView, EmptyView, EmptyView>.activityMainTag(href: nil, hasAction: false), .plain)
     }
 
+    func testActivityMainTagRejectsUnsafeHrefSchemes() {
+        for raw in ["javascript:alert(1)", "file:///etc/passwd", "data:text/html,hi", "https://user:secret@example.com/path"] {
+            let href = URL(string: raw)
+            XCTAssertNotEqual(ActivityItem<EmptyView, EmptyView, EmptyView>.activityMainTag(href: href, hasAction: false), .link, raw)
+            XCTAssertEqual(ActivityItem<EmptyView, EmptyView, EmptyView>.activityMainTag(href: href, hasAction: true), .button, raw)
+        }
+        XCTAssertEqual(ActivityItem<EmptyView, EmptyView, EmptyView>.activityMainTag(href: URL(string: "/inbox/1"), hasAction: false), .link)
+    }
+
     // MARK: - Rendering
 
     private struct TestChat: Identifiable { let id: String }

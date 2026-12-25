@@ -80,19 +80,35 @@ export function BottomSheet({
     : undefined;
 
   const { strings } = useCieoI18n();
-  const sortedDetents = detents && detents.length > 0 ? [...new Set(detents)].sort((a, b) => a - b) : null;
+  const cleanDetents = detents ? [...new Set(detents.filter((d) => Number.isFinite(d)).map((d) => Math.min(1, Math.max(0, d))))].sort((a, b) => a - b) : [];
+  const sortedDetents = cleanDetents.length > 0 ? cleanDetents : null;
   const positiveDetents = sortedDetents ? sortedDetents.filter((d) => d > 0) : [];
-  const fallbackDetent = sortedDetents
-    ? defaultDetent ?? (sortedDetents.length > 1 && sortedDetents[0] === 0 ? sortedDetents[1]! : sortedDetents[sortedDetents.length - 1]!)
+  const normalizeDetent = (value: number | undefined, list: readonly number[] | null): number | undefined => {
+    if (!list || list.length === 0 || value === undefined || !Number.isFinite(value)) return undefined;
+    const clamped = Math.min(1, Math.max(0, value));
+    let best = list[0]!;
+    let bestDist = Math.abs(best - clamped);
+    for (let i = 1; i < list.length; i += 1) {
+      const dist = Math.abs(list[i]! - clamped);
+      if (dist < bestDist) { best = list[i]!; bestDist = dist; }
+    }
+    return best;
+  };
+  const defaultSelection = sortedDetents
+    ? (sortedDetents.length > 1 && sortedDetents[0] === 0 ? sortedDetents[1]! : sortedDetents[sortedDetents.length - 1]!)
     : undefined;
-  const [activeDetent, setActiveDetent] = useControllableState<number | undefined>({
-    value: detentProp,
+  const fallbackDetent = normalizeDetent(defaultDetent, sortedDetents) ?? defaultSelection;
+  const controlledDetent = detentProp !== undefined ? normalizeDetent(detentProp, sortedDetents) ?? fallbackDetent : undefined;
+  const [activeDetentState, setActiveDetent] = useControllableState<number | undefined>({
+    value: controlledDetent,
     defaultValue: fallbackDetent,
     onChange: (next) => {
       if (next !== undefined) onDetentChange?.(next);
     },
   });
+  const activeDetent = sortedDetents ? normalizeDetent(activeDetentState, sortedDetents) ?? fallbackDetent : undefined;
   const cycleDetent = () => {
+    if (suppressClickRef.current) { suppressClickRef.current = false; return; }
     if (positiveDetents.length <= 1) return;
     const idx = activeDetent !== undefined ? positiveDetents.indexOf(activeDetent) : -1;
     setActiveDetent(positiveDetents[(idx + 1) % positiveDetents.length]);
@@ -109,20 +125,22 @@ export function BottomSheet({
   const offsetTrackRef = useRef(new Track(0, S.base));
   const cancelDragSpringRef = useRef<Cancel | null>(null);
   const dragSessionRef = useRef<{ id: number; startY: number } | null>(null);
+  const suppressClickRef = useRef(false);
 
   useEffect(() => () => cancelDragSpringRef.current?.(), []);
 
   const applyOffset = (yPx: number) => {
     const el = ref.current;
     if (!el) return;
-    el.style.transform = Math.abs(yPx) < 0.5 ? '' : `translateY(${yPx.toFixed(2)}px)`;
+    el.style.transform = !Number.isFinite(yPx) || Math.abs(yPx) < 0.5 ? '' : `translateY(${yPx.toFixed(2)}px)`;
   };
 
   const onPointerDown = (e: ReactPointerEvent<HTMLElement>) => {
-    if (!dragToDismiss || e.button !== 0) return;
+    if (!dragToDismiss || e.button !== 0 || !Number.isFinite(e.clientX) || !Number.isFinite(e.clientY)) return;
     cancelDragSpringRef.current?.();
     cancelDragSpringRef.current = null;
     dragSessionRef.current = { id: e.pointerId, startY: e.clientY };
+    suppressClickRef.current = false;
     trackerRef.current.reset();
     trackerRef.current.addSample(e.clientX, e.clientY, e.timeStamp);
     e.currentTarget.setPointerCapture?.(e.pointerId);
@@ -130,37 +148,47 @@ export function BottomSheet({
 
   const onPointerMove = (e: ReactPointerEvent<HTMLElement>) => {
     const d = dragSessionRef.current;
-    if (!d || d.id !== e.pointerId) return;
+    if (!d || d.id !== e.pointerId || !Number.isFinite(e.clientX) || !Number.isFinite(e.clientY)) return;
     trackerRef.current.addSample(e.clientX, e.clientY, e.timeStamp);
     const dy = e.clientY - d.startY;
+    if (!Number.isFinite(dy)) return;
     const mapped = dy < 0 ? rubberBand(dy, 120, 0.45) : dy;
     offsetTrackRef.current.jump(mapped);
     applyOffset(mapped);
   };
 
-  const finishDrag = (e: ReactPointerEvent<HTMLElement>) => {
+  const finishDrag = (e: ReactPointerEvent<HTMLElement>, canceled = false) => {
     const d = dragSessionRef.current;
     if (!d || d.id !== e.pointerId) return;
     dragSessionRef.current = null;
-    trackerRef.current.addSample(e.clientX, e.clientY, e.timeStamp);
+    const valid = !canceled && Number.isFinite(e.clientX) && Number.isFinite(e.clientY);
+    if (valid) trackerRef.current.addSample(e.clientX, e.clientY, e.timeStamp);
     e.currentTarget.releasePointerCapture?.(e.pointerId);
     const dy = offsetTrackRef.current.at(now());
-    const vy = trackerRef.current.velocity().y;
+    if (!Number.isFinite(dy)) {
+      offsetTrackRef.current.jump(0);
+      applyOffset(0);
+      return;
+    }
+    if (Math.abs(dy) > 4) suppressClickRef.current = true;
+    const vy = valid ? trackerRef.current.velocity().y : 0;
     const vh = typeof window !== 'undefined' && window.innerHeight > 0 ? window.innerHeight : 800;
 
-    if (sortedDetents && activeDetent !== undefined) {
-      const draggedRatio = Math.max(0, Math.min(1, activeDetent - dy / vh));
-      const snapped = projectToDetent(draggedRatio, -vy, sortedDetents, 450);
-      if (snapped <= 0) {
+    if (valid) {
+      if (sortedDetents && activeDetent !== undefined && Number.isFinite(activeDetent)) {
+        const draggedRatio = Math.max(0, Math.min(1, activeDetent - dy / vh));
+        const snapped = projectToDetent(draggedRatio, -vy, sortedDetents, 450);
+        if (snapped <= 0) {
+          applyOffset(0);
+          onClose?.();
+          return;
+        }
+        setActiveDetent(snapped);
+      } else if (dy > 96 || vy > 520) {
         applyOffset(0);
         onClose?.();
         return;
       }
-      setActiveDetent(snapped);
-    } else if (dy > 96 || vy > 520) {
-      applyOffset(0);
-      onClose?.();
-      return;
     }
 
     if (motion === false || !allowed('feedback', ref.current)) {
@@ -194,7 +222,7 @@ export function BottomSheet({
         aria-modal="true"
         aria-label={label}
         data-side="bottom"
-        data-detent={activeDetent !== undefined ? String(activeDetent) : undefined}
+        data-detent={activeDetent !== undefined && Number.isFinite(activeDetent) ? String(activeDetent) : undefined}
         tabIndex={-1}
         onKeyDown={onTab}
         className="cieo cieo-bottom-sheet"
@@ -211,7 +239,7 @@ export function BottomSheet({
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={finishDrag}
-            onPointerCancel={finishDrag}
+            onPointerCancel={(e) => finishDrag(e, true)}
             {...customizePart(slotProps?.handle)}
           />
         ) : Boolean(sortedDetents) || (dragToDismiss && canClose) ? (
@@ -221,7 +249,7 @@ export function BottomSheet({
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={finishDrag}
-            onPointerCancel={finishDrag}
+            onPointerCancel={(e) => finishDrag(e, true)}
             {...customizePart(slotProps?.handle)}
           />
         ) : null}

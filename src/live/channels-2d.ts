@@ -1,5 +1,26 @@
 /* Paired 2D vector and 5-channel Container Transform geometry springs built on SpringChannel. */
-import { SpringChannel, type LiveSpringOptions } from './spring-channel.js';
+import { SpringChannel, checkSpringValue, type LiveSpringOptions } from './spring-channel.js';
+
+const checkVector = (value: Vector2DValue, name: string): void => {
+  checkSpringValue(value.x, name);
+  checkSpringValue(value.y, name);
+};
+
+const checkRect = (value: RectGeometry, name: string, radius: number | undefined = value.radius): void => {
+  checkSpringValue(value.x, name);
+  checkSpringValue(value.y, name);
+  checkSpringValue(value.width, name);
+  checkSpringValue(value.height, name);
+  if (radius !== undefined) checkSpringValue(radius, name);
+};
+
+const checkRectVelocity = (value: Partial<RectGeometry>): void => {
+  if (value.x !== undefined) checkSpringValue(value.x, 'velocity');
+  if (value.y !== undefined) checkSpringValue(value.y, 'velocity');
+  if (value.width !== undefined) checkSpringValue(value.width, 'velocity');
+  if (value.height !== undefined) checkSpringValue(value.height, 'velocity');
+  if (value.radius !== undefined) checkSpringValue(value.radius, 'velocity');
+};
 
 export interface Vector2DValue {
   readonly x: number;
@@ -40,6 +61,7 @@ export class SpringVector2D {
   }
 
   retarget(to: Vector2DValue, atSeconds: number, w?: number, zeta?: number): void {
+    checkVector(to, 'target');
     this.cx.retarget(to.x, atSeconds, w, zeta);
     this.cy.retarget(to.y, atSeconds, w, zeta);
   }
@@ -52,11 +74,15 @@ export class SpringVector2D {
     w?: number,
     zeta?: number,
   ): void {
+    checkVector(from, 'from');
+    checkVector(velocity, 'velocity');
+    checkVector(to, 'target');
     this.cx.release(from.x, velocity.x, to.x, atSeconds, w, zeta);
     this.cy.release(from.y, velocity.y, to.y, atSeconds, w, zeta);
   }
 
   jump(to: Vector2DValue, atSeconds: number): void {
+    checkVector(to, 'target');
     this.cx.jump(to.x, atSeconds);
     this.cy.jump(to.y, atSeconds);
   }
@@ -122,6 +148,7 @@ export class SpringRect {
   }
 
   retarget(to: RectGeometry, atSeconds: number, w?: number, zeta?: number): void {
+    checkRect(to, 'target');
     this.cx.retarget(to.x, atSeconds, w, zeta);
     this.cy.retarget(to.y, atSeconds, w, zeta);
     this.cw.retarget(to.width, atSeconds, w, zeta);
@@ -137,14 +164,20 @@ export class SpringRect {
     w?: number,
     zeta?: number,
   ): void {
+    const fromRadius = from.radius ?? this.cr.target;
+    const toRadius = to.radius ?? this.cr.target;
+    checkRect(from, 'from', fromRadius);
+    checkRect(to, 'target', toRadius);
+    checkRectVelocity(velocity);
     this.cx.release(from.x, velocity.x ?? 0, to.x, atSeconds, w, zeta);
     this.cy.release(from.y, velocity.y ?? 0, to.y, atSeconds, w, zeta);
     this.cw.release(from.width, velocity.width ?? 0, to.width, atSeconds, w, zeta);
     this.ch.release(from.height, velocity.height ?? 0, to.height, atSeconds, w, zeta);
-    this.cr.release(from.radius ?? this.cr.target, velocity.radius ?? 0, to.radius ?? this.cr.target, atSeconds, w, zeta);
+    this.cr.release(fromRadius, velocity.radius ?? 0, toRadius, atSeconds, w, zeta);
   }
 
   jump(to: RectGeometry, atSeconds: number): void {
+    checkRect(to, 'target');
     this.cx.jump(to.x, atSeconds);
     this.cy.jump(to.y, atSeconds);
     this.cw.jump(to.width, atSeconds);

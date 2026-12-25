@@ -78,8 +78,9 @@ export function CompareCurtain({ className, slotProps, label, valueText, before,
   }, { preset: 'soft' });
   useEffect(() => {
     live.current = motion !== false;
+    const wasRtl = rtlRef.current;
     syncDir(dividerRef.current);
-    if (motion === false) paint(clamped);
+    if (motion === false || rtlRef.current !== wasRtl) paint(clamped);
   });
 
   function move(clientX: number) {

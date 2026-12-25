@@ -44,12 +44,12 @@ export interface AgentStatusProps {
 }
 
 export function AgentStatus({ className, slotProps, status, label, name }: AgentStatusProps) {
-  const tone = AGENT_STATUS_TONES[status] ?? 'default';
+  const tone = Object.hasOwn(AGENT_STATUS_TONES, status) ? AGENT_STATUS_TONES[status] : 'default';
   return (
     <span className="cieo cieo-p-agent-status" data-status={status} data-tone={tone} {...customizePart(slotProps?.root, "cieo cieo-p-agent-status", undefined, className)}>
       <StatusDot status={tone} />
       {name ? <span data-name>{name}</span> : null}
-      <span data-label>{label || AGENT_STATUS_WORDS[status] || status}</span>
+      <span data-label>{label || (Object.hasOwn(AGENT_STATUS_WORDS, status) ? AGENT_STATUS_WORDS[status] : status)}</span>
     </span>
   );
 }

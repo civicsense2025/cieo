@@ -136,7 +136,7 @@ export function createToastQueueMachine(options: ToastQueueOptions = {}): ToastQ
     },
 
     tick(deltaMs) {
-      if (state.paused || state.visible.length === 0) return;
+      if (state.paused || state.visible.length === 0 || !Number.isFinite(deltaMs) || deltaMs < 0) return;
       const updated = state.visible.map((t) => ({
         ...t,
         remainingMs: t.remainingMs - deltaMs,

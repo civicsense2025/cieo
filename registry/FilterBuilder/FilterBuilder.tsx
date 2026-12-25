@@ -103,11 +103,14 @@ export function FilterBuilder({
   };
 
   // The operator the select shows. A rule whose operator its type does not offer (a new checkbox rule) shows an empty choice until the person picks one.
+  const offeredFor = (def: PropertyDef | undefined): readonly FilterOperator[] =>
+    def && Object.hasOwn(OPERATORS_BY_TYPE, def.type) ? OPERATORS_BY_TYPE[def.type] : [];
+
   const shownOperator = (rule: FilterRule, def: PropertyDef | undefined): FilterOperator | '' =>
-    def && OPERATORS_BY_TYPE[def.type].includes(rule.operator) ? rule.operator : '';
+    def && offeredFor(def).includes(rule.operator) ? rule.operator : '';
 
   const operatorChoices = (rule: FilterRule, def: PropertyDef | undefined): SelectOption[] => {
-    const offered: readonly FilterOperator[] = def ? OPERATORS_BY_TYPE[def.type] : [];
+    const offered = offeredFor(def);
     const choices = offered.map((op) => ({ value: op, label: operatorText(op) }));
     return shownOperator(rule, def) === '' ? [{ value: '', label: operatorText('unset'), disabled: true }, ...choices] : choices;
   };

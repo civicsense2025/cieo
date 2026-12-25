@@ -96,7 +96,7 @@ export function reduceReorder(
     }
 
     case 'MOVE': {
-      if (state.activeId === null) return unchanged(state, event);
+      if (state.activeId === null || !Number.isInteger(event.overIndex)) return unchanged(state, event);
       const overIndex = Math.max(0, Math.min(state.order.length - 1, event.overIndex));
       if (overIndex === state.targetIndex) return unchanged(state, event);
       const displacement = computeDisplacement(state.order, state.activeId, state.originIndex, overIndex);
