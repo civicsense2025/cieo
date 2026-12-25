@@ -298,3 +298,27 @@ test('BottomSheet ignores non-finite detents and pointer coordinates', () => {
   const src = readFileSync('src/primitives/BottomSheet/BottomSheet.tsx', 'utf8');
   assert.match(src, /Number\.isFinite\(e\.clientY\)/);
 });
+
+test('BottomSheet normalizes default, controlled and changed detents to the permitted set', () => {
+  const detentOf = (props) => {
+    const html = renderToStaticMarkup(h(BottomSheet, { label: 'Inspector', defaultOpen: true, ...props }, 'Sheet body'));
+    const m = html.match(/data-detent="([^"]+)"/);
+    return m ? m[1] : null;
+  };
+  const detents = [0, 0.5, 0.9];
+  assert.equal(detentOf({ detents, defaultDetent: Number.NaN }), '0.5');
+  assert.equal(detentOf({ detents, defaultDetent: 0.7 }), '0.5');
+  assert.equal(detentOf({ detents, defaultDetent: 0.8 }), '0.9');
+  assert.equal(detentOf({ detents, defaultDetent: 2 }), '0.9');
+  assert.equal(detentOf({ detents, defaultDetent: -1 }), '0');
+  assert.equal(detentOf({ detents, detent: Number.NaN }), '0.5');
+  assert.equal(detentOf({ detents, detent: 0.7 }), '0.5');
+  assert.equal(detentOf({ detents, detent: 2 }), '0.9');
+  assert.equal(detentOf({ detents, detent: -1 }), '0');
+  assert.equal(detentOf({ detents: [0, 0.25], detent: 0.9 }), '0.25');
+  assert.equal(detentOf({ detents: [0] }), '0');
+  assert.equal(detentOf({ detents: [] }), null);
+  const src = readFileSync('src/primitives/BottomSheet/BottomSheet.tsx', 'utf8');
+  assert.match(src, /onPointerCancel=\{\(e\) => finishDrag\(e, true\)\}/);
+  assert.match(src, /const valid = !cancelled && Number\.isFinite\(e\.clientX\) && Number\.isFinite\(e\.clientY\)/);
+});
