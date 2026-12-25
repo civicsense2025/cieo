@@ -4,8 +4,8 @@
 // and copies exactly what is reachable, at the same repo-relative paths, so the pages' relative links keep working.
 // A reference to a missing file fails the build; nothing unreferenced is published.
 // Usage: node scripts/build-deploy.mjs [--out <dir>]
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync, statSync } from 'node:fs';
-import { dirname, extname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
+import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync, statSync } from 'node:fs';
+import { basename, dirname, extname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const ENTRY_PAGES = [
@@ -84,15 +84,45 @@ export function collect(repo = root, entries = ENTRY_PAGES) {
   return { files: [...files].sort(), missing: missing.sort() };
 }
 
-/** Refuses any output folder that could hold source: outside the repo (and not an ancestor of it), or one hidden folder directly inside it. */
+/** Marker written into every deploy folder so a later build can prove the folder is build-owned before replacing it. */
+export const DEPLOY_MARKER = '.cieo-deploy';
+
+const lstatOrNull = (p) => { try { return lstatSync(p); } catch { return null; } };
+const realOrResolved = (p) => { try { return realpathSync(p); } catch { return resolve(p); } };
+/* Resolves symlinks in the deepest existing ancestor so a not-yet-created output path compares against the real repository path. */
+const realPathOf = (p) => {
+  let cur = resolve(p);
+  const tail = [];
+  for (;;) {
+    try { return join(realpathSync(cur), ...tail.reverse()); } catch {
+      const parent = dirname(cur);
+      if (parent === cur) return resolve(p);
+      tail.push(basename(cur));
+      cur = parent;
+    }
+  }
+};
+
+/** Refuses any output folder that could hold source or unrelated data: outside the repo (and not an ancestor of it), a non-hidden folder inside it, repository metadata, a symlink, a file, or an existing non-empty folder without the deploy marker. */
 export function assertSafeOut(out, repo = root) {
-  const down = relative(repo, out), up = relative(out, repo);
+  const repoReal = realOrResolved(repo);
+  const outAbs = resolve(out);
+  const stat = lstatOrNull(outAbs);
+  if (stat?.isSymbolicLink()) throw new Error(`Refusing to replace '${out}': it is a symbolic link`);
+  const outReal = stat ? realpathSync(outAbs) : realPathOf(outAbs);
+  const down = relative(repoReal, outReal), up = relative(outReal, repoReal);
   const inside = down !== '' && !down.startsWith('..') && !isAbsolute(down);
   if (!inside) {
     if (up === '' || (!up.startsWith('..') && !isAbsolute(up))) throw new Error(`Refusing to delete '${out}': it is or contains the repository`);
-    return;
+  } else if (down.includes(sep) || !down.startsWith('.') || down.startsWith('.git')) {
+    throw new Error(`Refusing to delete and rebuild '${out}': use a hidden folder such as .deploy, or one outside the repo`);
   }
-  if (down.includes(sep) || !down.startsWith('.')) throw new Error(`Refusing to delete and rebuild '${out}': use a hidden folder such as .deploy, or one outside the repo`);
+  if (!stat) return;
+  if (!stat.isDirectory()) throw new Error(`Refusing to delete '${out}': it is not a folder`);
+  const entries = readdirSync(outAbs);
+  if (entries.length === 0) return;
+  const marker = lstatOrNull(join(outAbs, DEPLOY_MARKER));
+  if (!marker?.isFile()) throw new Error(`Refusing to replace '${out}': it exists and is not a Cieo deploy folder (missing ${DEPLOY_MARKER})`);
 }
 
 function inlineCssImports(repo, rel, seen = new Set()) {
@@ -121,6 +151,7 @@ export function build(out, repo = root) {
     '  Cache-Control: public, max-age=300', '',
     '/*.css', '  Cache-Control: public, max-age=3600', '/*.js', '  Cache-Control: public, max-age=3600', '/*.mjs', '  Cache-Control: public, max-age=3600', '',
   ].join('\n'));
+  writeFileSync(join(out, DEPLOY_MARKER), 'cieo-deploy\n');
   return files;
 }
 

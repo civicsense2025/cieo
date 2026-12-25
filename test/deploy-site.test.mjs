@@ -2,10 +2,10 @@
 // and the docs' prev/next chain stays in step with the component list.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { assertSafeOut, build, collect, existsExact, localRefs } from '../scripts/build-deploy.mjs';
+import { assertSafeOut, build, collect, DEPLOY_MARKER, ENTRY_PAGES, existsExact, localRefs } from '../scripts/build-deploy.mjs';
 import { deployBlocker } from '../scripts/deploy.mjs';
 
 const write = (repo, rel, text) => { mkdirSync(join(repo, rel, '..'), { recursive: true }); writeFileSync(join(repo, rel), text); };
@@ -73,9 +73,49 @@ test('a link with the wrong letter case fails, because Cloudflare is case-sensit
 test('the output folder can never be the repository, a source folder or an ancestor', () => {
   const repo = mkdtempSync(join(tmpdir(), 'cieo-deploy-repo-'));
   try {
-    for (const bad of [repo, join(repo, 'src'), join(repo, 'site/components'), join(repo, '..'), join(repo, 'dist')]) assert.throws(() => assertSafeOut(bad, repo), /Refusing/, bad);
+    write(repo, '.gitignore', 'node_modules\n');
+    for (const bad of [repo, join(repo, 'src'), join(repo, 'site/components'), join(repo, '..'), join(repo, 'dist'), join(repo, '.git'), join(repo, '.github'), join(repo, '.gitignore')]) assert.throws(() => assertSafeOut(bad, repo), /Refusing/, bad);
     for (const ok of [join(repo, '.deploy'), join(tmpdir(), 'somewhere-else')]) assert.doesNotThrow(() => assertSafeOut(ok, repo), ok);
   } finally { rmSync(repo, { recursive: true, force: true }); }
+});
+
+test('an existing output folder is replaced only when it is empty or carries the deploy marker', () => {
+  const repo = mkdtempSync(join(tmpdir(), 'cieo-deploy-repo-'));
+  const external = mkdtempSync(join(tmpdir(), 'cieo-deploy-ext-'));
+  try {
+    write(external, 'sentinel.txt', 'keep me');
+    assert.throws(() => assertSafeOut(external, repo), /not a Cieo deploy folder/);
+    assert.throws(() => build(external, repo), /not a Cieo deploy folder/);
+    assert.equal(readFileSync(join(external, 'sentinel.txt'), 'utf8'), 'keep me');
+
+    write(repo, '.cache/sentinel.txt', 'keep me');
+    assert.throws(() => assertSafeOut(join(repo, '.cache'), repo), /not a Cieo deploy folder/);
+    assert.equal(readFileSync(join(repo, '.cache/sentinel.txt'), 'utf8'), 'keep me');
+
+    const empty = mkdtempSync(join(tmpdir(), 'cieo-deploy-empty-'));
+    assert.doesNotThrow(() => assertSafeOut(empty, repo));
+    rmSync(empty, { recursive: true, force: true });
+
+    const link = join(repo, '.link');
+    symlinkSync(external, link);
+    assert.throws(() => assertSafeOut(link, repo), /symbolic link/);
+    assert.equal(readFileSync(join(external, 'sentinel.txt'), 'utf8'), 'keep me');
+  } finally { rmSync(repo, { recursive: true, force: true }); rmSync(external, { recursive: true, force: true }); }
+});
+
+test('a repeated owned build replaces the previous deploy folder', () => {
+  const repo = mkdtempSync(join(tmpdir(), 'cieo-deploy-repo-'));
+  const out = join(tmpdir(), `cieo-deploy-owned-${process.pid}-${Date.now()}`);
+  try {
+    for (const entry of ENTRY_PAGES) write(repo, entry, entry.endsWith('.json') ? '{}' : '<p>ok</p>');
+    build(out, repo);
+    assert.ok(existsSync(join(out, DEPLOY_MARKER)));
+    write(out, 'stale.txt', 'old');
+    build(out, repo);
+    assert.ok(!existsSync(join(out, 'stale.txt')));
+    assert.ok(existsSync(join(out, DEPLOY_MARKER)));
+    assert.ok(existsSync(join(out, 'index.html')));
+  } finally { rmSync(repo, { recursive: true, force: true }); rmSync(out, { recursive: true, force: true }); }
 });
 
 test('the site has a root page and a not-found page of its own', () => {
