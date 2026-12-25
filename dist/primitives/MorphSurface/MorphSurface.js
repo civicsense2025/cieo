@@ -6,7 +6,7 @@ import { S, allowed, config, now, run } from '../../core/spring.js';
 import { SpringRect } from '../../live/index.js';
 import { customizePart } from '../customization.js';
 const useIso = typeof window === 'undefined' ? useEffect : useLayoutEffect;
-const cfgOf = (p) => (typeof p === 'string' ? S[p] : p);
+const cfgOf = (p) => (typeof p === 'string' ? (Object.hasOwn(S, p) ? S[p] : S.base) : p);
 /* Shared cross-mount snapshot cache keyed by layoutId (bounded LRU <= 256) so unmounting source -> mounting target morphs seamlessly. */
 const geometryRegistry = new Map();
 function rememberGeometry(id, rect) {

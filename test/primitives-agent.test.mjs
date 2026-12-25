@@ -115,6 +115,20 @@ test('ApprovalRequest: resolved shows the decision and no buttons', () => {
   }
 });
 
+test('AgentStatus, ApprovalRequest and ToolCallDisclosure ignore prototype keys in status and phase', () => {
+  for (const status of ['__proto__', 'constructor', 'toString']) {
+    const agentHtml = render(AgentStatus, { status });
+    assert.match(agentHtml, /data-tone="default"/, status);
+    assert.ok(agentHtml.includes(`data-status="${status}"`), status);
+    assert.ok(!agentHtml.includes('[object Object]') && !agentHtml.includes('function'), status);
+    const approvalHtml = render(ApprovalRequest, { approval: approval(status) });
+    assert.match(approvalHtml, new RegExp(`data-status-text[^>]*>${status}<`), status);
+    const callHtml = render(ToolCallDisclosure, { call: call(status) });
+    assert.match(callHtml, /data-status="default"/, status);
+    assert.match(callHtml, new RegExp(`data-phase-text[^>]*>${status}<`), status);
+  }
+});
+
 test('StreamingMessage: plain text only, busy until complete, truncated note', () => {
   const evil = '<script>alert(1)</script><img src=x onerror=alert(2)>';
   const html = render(StreamingMessage, { message: message({ text: evil, complete: false }), author: 'Researcher' });

@@ -6,7 +6,7 @@ import { enter, type Cancel } from '../dom/index.js';
 import { PointerVelocityTracker, rubberBand } from '../live/physics.js';
 import { useIso } from './hooks.js';
 
-const cfgOf = (p: Preset | SpringConfig): SpringConfig => (typeof p === 'string' ? S[p] : p);
+const cfgOf = (p: Preset | SpringConfig): SpringConfig => (typeof p === 'string' ? (Object.hasOwn(S, p) ? S[p] : S.base) : p);
 
 export interface GestureBounds {
   min?: number;

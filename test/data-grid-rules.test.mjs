@@ -29,6 +29,14 @@ test('a new rule starts on the first property with its first operator and no val
   assert.equal(newFilterRule([]), undefined);
 });
 
+test('unknown property types fall back to no operators instead of throwing', () => {
+  const bogus = { id: 'x', name: 'Mystery', type: 'bogus' };
+  assert.deepStrictEqual(newFilterRule([bogus]), { property: 'x', operator: 'unset' });
+  assert.deepStrictEqual(changeRuleProperty({ property: 't', operator: 'contains', value: 'a' }, [P.t, bogus], 'x'), { property: 'x', operator: 'unset' });
+  const rows = [row('a', { x: 'one' }), row('b', { x: 'two' })];
+  assert.deepStrictEqual(ids(filterRows(rows, [bogus], [{ property: 'x', operator: 'contains', value: 'one' }])), ['a', 'b']);
+});
+
 test('a new checkbox rule starts unset, so it hides no rows until Checked or Unchecked is picked', () => {
   const rows = [row('a', { c: true }), row('b', { c: false }), row('c', {})];
   const fresh = newFilterRule([P.c]);
