@@ -14,6 +14,8 @@ const bound = (value: number, name: string, min: number, max: number): number =>
   return value;
 };
 
+export const checkSpringValue = (value: number, name: string): number => bound(value, name, -1e12, 1e12);
+
 // A live control needs current position and velocity, not an ever-growing event history.
 export class SpringChannel {
   private origin: number;

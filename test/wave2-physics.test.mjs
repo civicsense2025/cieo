@@ -117,6 +117,24 @@ test('SpringVector2D and SpringRect preserve C1 velocity continuity across mid-f
   assert.deepEqual(rEnd, { x: 10, y: 20, width: 120, height: 48, radius: 10, moving: false });
 });
 
+test('SpringVector2D and SpringRect reject invalid values without partially mutating state', () => {
+  const vec = new SpringVector2D({ x: 0, y: 0 }, 0, { w: 22 });
+  assert.throws(() => vec.retarget({ x: 100, y: NaN }, 0), RangeError);
+  assert.deepEqual(vec.target, { x: 0, y: 0 });
+  assert.throws(() => vec.release({ x: 0, y: 0 }, { x: 0, y: NaN }, { x: 10, y: 10 }, 0), RangeError);
+  assert.deepEqual(vec.target, { x: 0, y: 0 });
+  assert.throws(() => vec.jump({ x: 10, y: Infinity }, 0), RangeError);
+  assert.deepEqual(vec.target, { x: 0, y: 0 });
+
+  const rect = new SpringRect({ x: 10, y: 20, width: 120, height: 48, radius: 10 }, 0, { w: 22 });
+  assert.throws(() => rect.retarget({ x: 0, y: 0, width: 360, height: 480, radius: NaN }, 0), RangeError);
+  assert.deepEqual(rect.target, { x: 10, y: 20, width: 120, height: 48, radius: 10 });
+  assert.throws(() => rect.release({ x: 0, y: 0, width: 1, height: 1 }, { x: 0, y: 0, width: NaN }, { x: 1, y: 1, width: 2, height: 2 }, 0), RangeError);
+  assert.deepEqual(rect.target, { x: 10, y: 20, width: 120, height: 48, radius: 10 });
+  assert.throws(() => rect.jump({ x: 0, y: 0, width: 1, height: 1, radius: Infinity }, 0), RangeError);
+  assert.deepEqual(rect.target, { x: 10, y: 20, width: 120, height: 48, radius: 10 });
+});
+
 test('useGestureSpring and useSharedAxis are SSR-safe and drive rubberBand + release velocity handoff', () => {
   let capturedGesture = null;
   let capturedShared = null;
