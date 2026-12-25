@@ -9,7 +9,7 @@ export interface ToastDeadline {
     /** Epoch ms the running timer fires, or null when paused or disabled. */
     firesAt: number | null;
 }
-/** Starts (or restarts) the deadline for a duration at now. Non-positive durations never fire. */
+/** Starts (or restarts) the deadline for a duration at now. Non-positive and non-finite durations never fire; longer durations are capped at the maximum timer delay. */
 export declare function startToastDeadline(duration: number, now: number): ToastDeadline;
 /** Freezes a running deadline at now; the returned remaining resumes it later. Idles pass through. */
 export declare function pauseToastDeadline(state: ToastDeadline, now: number): ToastDeadline;

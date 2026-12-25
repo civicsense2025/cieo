@@ -9,7 +9,7 @@ import { customizePart } from '../customization.js';
 import { styleLease, type StyleLease } from '../style-lease.js';
 
 const useIso = typeof window === 'undefined' ? useEffect : useLayoutEffect;
-const cfgOf = (p: Preset | SpringConfig): SpringConfig => (typeof p === 'string' ? S[p] : p);
+const cfgOf = (p: Preset | SpringConfig): SpringConfig => (typeof p === 'string' ? (Object.hasOwn(S, p) ? S[p] : S.base) : p);
 
 /* Shared cross-mount snapshot cache keyed by layoutId (bounded LRU <= 256) so unmounting source -> mounting target morphs seamlessly. */
 const geometryRegistry = new Map<string, RectGeometry>();

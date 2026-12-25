@@ -91,6 +91,14 @@ test('ApprovalRequest: a section labeled by its title', () => {
   assert.match(render(ApprovalRequest, { approval: approval('pending', { title: null }), headingLevel: 2 }), /<h2 id="[^"]+">Approval needed<\/h2>/);
 });
 
+test('ApprovalRequest falls back to h3 for an invalid heading level', () => {
+  for (const headingLevel of [0, 1, 7, Number.NaN, '2><img src=x>']) {
+    const html = render(ApprovalRequest, { approval: approval('pending'), headingLevel });
+    assert.match(html, /<h3 id="[^"]+">Publish the draft\?<\/h3>/);
+    assert.doesNotMatch(html, /<h0|<h1|<h7|<hNaN|<img/);
+  }
+});
+
 test('ApprovalRequest: never shows a decision while pending, even when busy', () => {
   for (const busy of [null, 'approve', 'deny']) {
     const html = render(ApprovalRequest, { approval: approval('pending'), busy, onApprove() {}, onDeny() {} });
@@ -112,6 +120,20 @@ test('ApprovalRequest: resolved shows the decision and no buttons', () => {
     assert.ok(!html.includes('<button'), `${status} has no buttons`);
     assert.match(html, new RegExp(`data-status-text[^>]*>${words}<`));
     assert.ok(!html.includes('aria-busy'), 'a resolved request is never busy');
+  }
+});
+
+test('AgentStatus, ApprovalRequest and ToolCallDisclosure ignore prototype keys in status and phase', () => {
+  for (const status of ['__proto__', 'constructor', 'toString']) {
+    const agentHtml = render(AgentStatus, { status });
+    assert.match(agentHtml, /data-tone="default"/, status);
+    assert.ok(agentHtml.includes(`data-status="${status}"`), status);
+    assert.ok(!agentHtml.includes('[object Object]') && !agentHtml.includes('function'), status);
+    const approvalHtml = render(ApprovalRequest, { approval: approval(status) });
+    assert.match(approvalHtml, new RegExp(`data-status-text[^>]*>${status}<`), status);
+    const callHtml = render(ToolCallDisclosure, { call: call(status) });
+    assert.match(callHtml, /data-status="default"/, status);
+    assert.match(callHtml, new RegExp(`data-phase-text[^>]*>${status}<`), status);
   }
 });
 

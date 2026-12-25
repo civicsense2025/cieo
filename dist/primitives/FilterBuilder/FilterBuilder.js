@@ -71,9 +71,10 @@ export function FilterBuilder({ className, slotProps, properties, value, onChang
         return byId.has(rule.property) ? choices : [{ value: rule.property, label: 'Unknown property' }, ...choices];
     };
     // The operator the select shows. A rule whose operator its type does not offer (a new checkbox rule) shows an empty choice until the person picks one.
-    const shownOperator = (rule, def) => def && OPERATORS_BY_TYPE[def.type].includes(rule.operator) ? rule.operator : '';
+    const offeredFor = (def) => def && Object.hasOwn(OPERATORS_BY_TYPE, def.type) ? OPERATORS_BY_TYPE[def.type] : [];
+    const shownOperator = (rule, def) => def && offeredFor(def).includes(rule.operator) ? rule.operator : '';
     const operatorChoices = (rule, def) => {
-        const offered = def ? OPERATORS_BY_TYPE[def.type] : [];
+        const offered = offeredFor(def);
         const choices = offered.map((op) => ({ value: op, label: operatorText(op) }));
         return shownOperator(rule, def) === '' ? [{ value: '', label: operatorText('unset'), disabled: true }, ...choices] : choices;
     };

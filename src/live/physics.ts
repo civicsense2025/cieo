@@ -52,13 +52,8 @@ export function projectToDetent(
 
   // Normalize px/s pointer velocity when detents are expressed in unitless [0..1] ratios.
   if (span > 0 && span <= 2 && velocityThreshold > 10) {
-    if (Math.abs(velocity) > 10) {
-      scaledVelocity = velocity / 800;
-      isFlick = Math.abs(velocity) >= velocityThreshold;
-    } else {
-      scaledVelocity = velocity;
-      isFlick = Math.abs(velocity) * 800 >= velocityThreshold;
-    }
+    scaledVelocity = velocity / 800;
+    isFlick = Math.abs(velocity) >= velocityThreshold;
   }
 
   if (!isFlick || velocity === 0) return sorted[nearestIndex(value)]!;
@@ -84,15 +79,20 @@ interface PointerSample {
   readonly t: number;
 }
 
-/** Bounded sliding-window pointer velocity estimator (returns px/second; prunes samples older than 100 ms). */
+/** Bounded sliding-window pointer velocity estimator (returns px/second; prunes samples older than windowMs).
+ * windowMs is clamped to [16, 10_000] ms and maxSamples to the integer range [2, 256].
+ * Samples must arrive in non-decreasing time order; a sample earlier than the last retained sample starts a new window. */
 export class PointerVelocityTracker {
   private samples: PointerSample[] = [];
   private readonly windowMs: number;
   private readonly maxSamples: number;
 
   constructor(windowMs = 100, maxSamples = 16) {
-    this.windowMs = Math.max(16, windowMs);
-    this.maxSamples = Math.max(2, maxSamples);
+    if (!Number.isFinite(windowMs) || !Number.isFinite(maxSamples)) {
+      throw new RangeError('PointerVelocityTracker requires finite windowMs and maxSamples');
+    }
+    this.windowMs = Math.min(10_000, Math.max(16, windowMs));
+    this.maxSamples = Math.min(256, Math.max(2, Math.floor(maxSamples)));
   }
 
   addSample(x: number, y: number, timeMs: number): void {

@@ -141,9 +141,9 @@ public struct ActivityItem<Avatar: View, Badge: View, Actions: View>: View {
 
     // MARK: - Pure helpers
 
-    /// Which element carries the row's main action: a link, a button, or nothing when it is informational.
+    /// Which element carries the row's main action: a link when the href is safe to open, a button, or nothing when it is informational.
     public static func activityMainTag(href: URL?, hasAction: Bool) -> Main {
-        if href != nil { return .link }
+        if let href, Mention.safeURL(href.absoluteString) != nil { return .link }
         return hasAction ? .button : .plain
     }
 }

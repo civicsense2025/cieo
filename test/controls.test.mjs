@@ -36,6 +36,20 @@ test('listbox: arrows skip disabled options and stop at the ends', () => {
   assert.equal(step(items, 1, 1), 3);
 });
 
+test('listbox: fractional and NaN indices do not throw', () => {
+  const ta = new Typeahead(500);
+  for (const state of [
+    { open: false, active: 0, selected: 1.5 },
+    { open: true, active: 1.5, selected: 0 },
+    { open: true, active: NaN, selected: 0 },
+  ]) {
+    const r = listboxKey(state, { key: 'ArrowDown' }, items, ta, 0);
+    assert.ok(Number.isInteger(r.state.active), JSON.stringify(state));
+  }
+  assert.equal(step(items, 1.5, 1), 0, 'a fractional start steps from the first enabled option');
+  assert.equal(new Typeahead(500).find('o', items, 1.5, 0), 1, 'a fractional start searches from the beginning');
+});
+
 test('listbox: Enter, Space, Tab and Alt+Up commit; Escape restores', () => {
   const open = { open: true, active: 3, selected: 1 };
   for (const [k, opts, handled] of [['Enter', {}, true], [' ', {}, true], ['Tab', {}, false], ['ArrowUp', { altKey: true }, true]]) {

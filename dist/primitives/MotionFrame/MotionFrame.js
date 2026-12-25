@@ -8,7 +8,7 @@ import { useSharedAxis } from '../../react/index.js';
 import { customizePart } from '../customization.js';
 import { styleLease } from '../style-lease.js';
 const useIso = typeof window === 'undefined' ? useEffect : useLayoutEffect;
-const cfgOf = (p) => (typeof p === 'string' ? S[p] : p);
+const cfgOf = (p) => (typeof p === 'string' ? (Object.hasOwn(S, p) ? S[p] : S.base) : p);
 export function MotionFrame({ className, slotProps, contentKey = 'default', direction = 0, axis = 'x', distance = 16, preset = 'soft', motion = true, disabled = false, children, }) {
     const isDisabled = disabled || motion === false;
     const frameRef = useRef(null);

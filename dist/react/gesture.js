@@ -5,7 +5,7 @@ import { ARRIVE, S, Track, allowed, config, now, run } from '../core/spring.js';
 import { enter } from '../dom/index.js';
 import { PointerVelocityTracker, rubberBand } from '../live/physics.js';
 import { useIso } from './hooks.js';
-const cfgOf = (p) => (typeof p === 'string' ? S[p] : p);
+const cfgOf = (p) => (typeof p === 'string' ? (Object.hasOwn(S, p) ? S[p] : S.base) : p);
 function clampRubber(raw, bounds) {
     if (!bounds)
         return raw;

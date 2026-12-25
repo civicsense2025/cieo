@@ -311,3 +311,9 @@ test('MotionFrame and MorphSurface share the style lease and write CSS property 
   assert.match(morph, /lease\.write\('border-radius'/);
   assert.doesNotMatch(morph, /lease\.write\('(transformOrigin|borderRadius)'/);
 });
+
+test('preset lookups ignore prototype keys', () => {
+  for (const f of ['src/primitives/MotionFrame/MotionFrame.tsx', 'src/primitives/MorphSurface/MorphSurface.tsx', 'src/primitives/StaggerGroup/StaggerGroup.tsx', 'src/react/hooks.ts', 'src/react/gesture.ts']) {
+    assert.match(readFileSync(f, 'utf8'), /Object\.hasOwn\(S, p\)/, f);
+  }
+});

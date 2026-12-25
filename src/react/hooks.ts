@@ -5,7 +5,7 @@ import { S, Track, allowed, config, now, run, state, type MotionKind, type Prese
 import { edges, enter, exit, flip, swap, type Cancel, type EdgesAxis, type PresenceOptions } from '../dom/index.js';
 
 export const useIso = typeof window === 'undefined' ? useEffect : useLayoutEffect;
-const cfgOf = (p: Preset | SpringConfig): SpringConfig => (typeof p === 'string' ? S[p] : p);
+const cfgOf = (p: Preset | SpringConfig): SpringConfig => (typeof p === 'string' ? (Object.hasOwn(S, p) ? S[p] : S.base) : p);
 
 /** True while the user (or the app, via data-motion="reduced") asks for reduced motion. */
 const reducedSubs = new Set<(v: boolean) => void>();
