@@ -33,10 +33,20 @@ export function MorphSurface({ className, slotProps, layoutId, stateKey, anchorR
     const ref = useRef(null);
     const springRef = useRef(null);
     const cancelRef = useRef(null);
+    const savedStyleRef = useRef(null);
     useIso(() => {
         const el = ref.current;
         if (!el)
             return;
+        if (savedStyleRef.current === null) {
+            savedStyleRef.current = { transform: el.style.transform, transformOrigin: el.style.transformOrigin, borderRadius: el.style.borderRadius };
+        }
+        const savedStyle = savedStyleRef.current;
+        const restoreStyle = () => {
+            el.style.transform = savedStyle.transform;
+            el.style.transformOrigin = savedStyle.transformOrigin;
+            el.style.borderRadius = savedStyle.borderRadius;
+        };
         cancelRef.current?.();
         cancelRef.current = null;
         el.style.transform = '';
@@ -47,6 +57,7 @@ export function MorphSurface({ className, slotProps, layoutId, stateKey, anchorR
         rememberGeometry(layoutId, next);
         if (!prev || isDisabled || !allowed('feedback', el) || next.width <= 0 || next.height <= 0) {
             springRef.current = null;
+            restoreStyle();
             return () => {
                 if (ref.current)
                     rememberGeometry(layoutId, readGeometry(ref.current));
@@ -57,6 +68,7 @@ export function MorphSurface({ className, slotProps, layoutId, stateKey, anchorR
         const dw = Math.abs(prev.width - next.width);
         const dh = Math.abs(prev.height - next.height);
         if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && dw < 0.5 && dh < 0.5) {
+            restoreStyle();
             return () => {
                 if (ref.current)
                     rememberGeometry(layoutId, readGeometry(ref.current));
@@ -94,9 +106,7 @@ export function MorphSurface({ className, slotProps, layoutId, stateKey, anchorR
             finish: () => {
                 cancelRef.current = null;
                 springRef.current = null;
-                el.style.transform = '';
-                el.style.transformOrigin = '';
-                el.style.borderRadius = '';
+                restoreStyle();
             },
         });
         return () => {

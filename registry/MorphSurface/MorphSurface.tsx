@@ -64,10 +64,20 @@ export function MorphSurface({
   const ref = useRef<HTMLDivElement>(null);
   const springRef = useRef<SpringRect | null>(null);
   const cancelRef = useRef<Cancel | null>(null);
+  const savedStyleRef = useRef<{ transform: string; transformOrigin: string; borderRadius: string } | null>(null);
 
   useIso(() => {
     const el = ref.current;
     if (!el) return;
+    if (savedStyleRef.current === null) {
+      savedStyleRef.current = { transform: el.style.transform, transformOrigin: el.style.transformOrigin, borderRadius: el.style.borderRadius };
+    }
+    const savedStyle = savedStyleRef.current;
+    const restoreStyle = () => {
+      el.style.transform = savedStyle.transform;
+      el.style.transformOrigin = savedStyle.transformOrigin;
+      el.style.borderRadius = savedStyle.borderRadius;
+    };
 
     cancelRef.current?.();
     cancelRef.current = null;
@@ -81,6 +91,7 @@ export function MorphSurface({
 
     if (!prev || isDisabled || !allowed('feedback', el) || next.width <= 0 || next.height <= 0) {
       springRef.current = null;
+      restoreStyle();
       return () => {
         if (ref.current) rememberGeometry(layoutId, readGeometry(ref.current));
       };
@@ -91,6 +102,7 @@ export function MorphSurface({
     const dw = Math.abs(prev.width - next.width);
     const dh = Math.abs(prev.height - next.height);
     if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && dw < 0.5 && dh < 0.5) {
+      restoreStyle();
       return () => {
         if (ref.current) rememberGeometry(layoutId, readGeometry(ref.current));
       };
@@ -129,9 +141,7 @@ export function MorphSurface({
       finish: () => {
         cancelRef.current = null;
         springRef.current = null;
-        el.style.transform = '';
-        el.style.transformOrigin = '';
-        el.style.borderRadius = '';
+        restoreStyle();
       },
     });
 

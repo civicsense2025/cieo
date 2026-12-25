@@ -12,6 +12,7 @@ export function MotionFrame({ className, slotProps, contentKey = 'default', dire
     const isDisabled = disabled || motion === false;
     const frameRef = useRef(null);
     const measureRef = useRef(null);
+    const savedStyleRef = useRef(null);
     const trackRef = useRef(null);
     const cancelRef = useRef(null);
     const readyRef = useRef(false);
@@ -48,6 +49,14 @@ export function MotionFrame({ className, slotProps, contentKey = 'default', dire
         const inner = measureRef.current;
         if (!frame || !inner)
             return;
+        if (savedStyleRef.current === null) {
+            savedStyleRef.current = { height: frame.style.height, overflow: frame.style.overflow };
+        }
+        const savedStyle = savedStyleRef.current;
+        const restoreStyle = () => {
+            frame.style.height = savedStyle.height;
+            frame.style.overflow = savedStyle.overflow;
+        };
         const syncHeight = (target, jump) => {
             if (!Number.isFinite(target) || target < 0)
                 return;
@@ -58,8 +67,7 @@ export function MotionFrame({ className, slotProps, contentKey = 'default', dire
                 cancelRef.current?.();
                 cancelRef.current = null;
                 tr.jump(target);
-                frame.style.height = '';
-                frame.style.overflow = '';
+                restoreStyle();
                 return;
             }
             if (Math.abs(tr.target - target) < 0.5 && cancelRef.current)
@@ -67,8 +75,7 @@ export function MotionFrame({ className, slotProps, contentKey = 'default', dire
             const current = tr.at(now());
             if (Math.abs(current - target) < 0.5) {
                 tr.jump(target);
-                frame.style.height = '';
-                frame.style.overflow = '';
+                restoreStyle();
                 return;
             }
             frame.style.height = `${current.toFixed(2)}px`;
@@ -84,8 +91,7 @@ export function MotionFrame({ className, slotProps, contentKey = 'default', dire
                     finish: () => {
                         cancelRef.current = null;
                         tr.jump(tr.target);
-                        frame.style.height = '';
-                        frame.style.overflow = '';
+                        restoreStyle();
                     },
                 });
             }

@@ -45,6 +45,7 @@ export function MotionFrame({
   const isDisabled = disabled || motion === false;
   const frameRef = useRef<HTMLDivElement>(null);
   const measureRef = useRef<HTMLDivElement>(null);
+  const savedStyleRef = useRef<{ height: string; overflow: string } | null>(null);
   const trackRef = useRef<Track | null>(null);
   const cancelRef = useRef<Cancel | null>(null);
   const readyRef = useRef(false);
@@ -81,6 +82,14 @@ export function MotionFrame({
     const frame = frameRef.current;
     const inner = measureRef.current;
     if (!frame || !inner) return;
+    if (savedStyleRef.current === null) {
+      savedStyleRef.current = { height: frame.style.height, overflow: frame.style.overflow };
+    }
+    const savedStyle = savedStyleRef.current;
+    const restoreStyle = () => {
+      frame.style.height = savedStyle.height;
+      frame.style.overflow = savedStyle.overflow;
+    };
 
     const syncHeight = (target: number, jump: boolean) => {
       if (!Number.isFinite(target) || target < 0) return;
@@ -90,16 +99,14 @@ export function MotionFrame({
         cancelRef.current?.();
         cancelRef.current = null;
         tr.jump(target);
-        frame.style.height = '';
-        frame.style.overflow = '';
+        restoreStyle();
         return;
       }
       if (Math.abs(tr.target - target) < 0.5 && cancelRef.current) return;
       const current = tr.at(now());
       if (Math.abs(current - target) < 0.5) {
         tr.jump(target);
-        frame.style.height = '';
-        frame.style.overflow = '';
+        restoreStyle();
         return;
       }
       frame.style.height = `${current.toFixed(2)}px`;
@@ -115,8 +122,7 @@ export function MotionFrame({
           finish: () => {
             cancelRef.current = null;
             tr.jump(tr.target);
-            frame.style.height = '';
-            frame.style.overflow = '';
+            restoreStyle();
           },
         });
       }
