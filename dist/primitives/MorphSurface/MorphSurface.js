@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import { S, allowed, config, now, run } from '../../core/spring.js';
 import { SpringRect } from '../../live/index.js';
 import { customizePart } from '../customization.js';
+import { styleLease } from '../style-lease.js';
 const useIso = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 const cfgOf = (p) => (typeof p === 'string' ? (Object.hasOwn(S, p) ? S[p] : S.base) : p);
 /* Shared cross-mount snapshot cache keyed by layoutId (bounded LRU <= 256) so unmounting source -> mounting target morphs seamlessly. */
@@ -33,34 +34,46 @@ export function MorphSurface({ className, slotProps, layoutId, stateKey, anchorR
     const ref = useRef(null);
     const springRef = useRef(null);
     const cancelRef = useRef(null);
+    const leaseRef = useRef(null);
+    const unmountingRef = useRef(false);
+    useIso(() => () => { unmountingRef.current = true; }, []);
     useIso(() => {
         const el = ref.current;
         if (!el)
             return;
+        const lease = styleLease(el);
+        leaseRef.current = lease;
+        const restoreLease = () => {
+            lease.restoreAll();
+            if (leaseRef.current === lease)
+                leaseRef.current = null;
+        };
+        const cleanup = () => {
+            if (ref.current && unmountingRef.current)
+                rememberGeometry(layoutId, readGeometry(ref.current));
+            cancelRef.current?.();
+            cancelRef.current = null;
+            restoreLease();
+        };
         cancelRef.current?.();
         cancelRef.current = null;
-        el.style.transform = '';
-        el.style.transformOrigin = '';
-        el.style.borderRadius = '';
+        lease.write('transform', '');
+        lease.write('transform-origin', '');
         const next = readGeometry(el);
         const prev = anchorRect ?? geometryRegistry.get(layoutId);
         rememberGeometry(layoutId, next);
         if (!prev || isDisabled || !allowed('feedback', el) || next.width <= 0 || next.height <= 0) {
             springRef.current = null;
-            return () => {
-                if (ref.current)
-                    rememberGeometry(layoutId, readGeometry(ref.current));
-            };
+            restoreLease();
+            return cleanup;
         }
         const dx = prev.x - next.x;
         const dy = prev.y - next.y;
         const dw = Math.abs(prev.width - next.width);
         const dh = Math.abs(prev.height - next.height);
         if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && dw < 0.5 && dh < 0.5) {
-            return () => {
-                if (ref.current)
-                    rememberGeometry(layoutId, readGeometry(ref.current));
-            };
+            restoreLease();
+            return cleanup;
         }
         const t0 = now();
         const cfg = config('feedback', cfgOf(preset));
@@ -80,10 +93,10 @@ export function MorphSurface({ className, slotProps, layoutId, stateKey, anchorR
             const sy = next.height > 0 ? Math.max(0.01, s.height / next.height) : 1;
             const tx = s.x - next.x;
             const ty = s.y - next.y;
-            el.style.transformOrigin = '0 0';
-            el.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
+            lease.write('transform-origin', '0 0');
+            lease.write('transform', `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`);
             if (s.radius > 0) {
-                el.style.borderRadius = `${(s.radius / sx).toFixed(2)}px / ${(s.radius / sy).toFixed(2)}px`;
+                lease.write('border-radius', `${(s.radius / sx).toFixed(2)}px / ${(s.radius / sy).toFixed(2)}px`);
             }
             return s.moving;
         };
@@ -94,17 +107,10 @@ export function MorphSurface({ className, slotProps, layoutId, stateKey, anchorR
             finish: () => {
                 cancelRef.current = null;
                 springRef.current = null;
-                el.style.transform = '';
-                el.style.transformOrigin = '';
-                el.style.borderRadius = '';
+                restoreLease();
             },
         });
-        return () => {
-            if (ref.current)
-                rememberGeometry(layoutId, readGeometry(ref.current));
-            cancelRef.current?.();
-            cancelRef.current = null;
-        };
+        return cleanup;
     }, [layoutId, stateKey, isDisabled]);
     return (_jsx("div", { ref: ref, "data-morph-id": layoutId, "data-motion": isDisabled ? 'off' : 'on', className: "cieo cieo-morph-surface", ...customizePart(slotProps?.root, 'cieo cieo-morph-surface', undefined, className), children: children }));
 }

@@ -15,6 +15,11 @@ const REWRITES = [
     expected: "import { motionAttrs } from '../motion';\n",
   },
   {
+    name: 'shared style lease loses its extension',
+    source: "import { styleLease } from '../style-lease.js';\n",
+    expected: "import { styleLease } from '../style-lease';\n",
+  },
+  {
     name: 'sibling keeps its folder shape and loses its extension',
     source: "import { Overlay } from '../Overlay/Overlay.js';\n",
     expected: "import { Overlay } from '../Overlay/Overlay';\n",

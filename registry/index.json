@@ -12,7 +12,8 @@
     "auth-shared.tsx",
     "customization.ts",
     "motion.ts",
-    "parts.ts"
+    "parts.ts",
+    "style-lease.ts"
   ],
   "components": {
     "ActionBar": {
@@ -1824,7 +1825,8 @@
       ],
       "sharedFiles": [
         "customization.ts",
-        "parts.ts"
+        "parts.ts",
+        "style-lease.ts"
       ]
     },
     "MotionFrame": {
@@ -1839,7 +1841,8 @@
       ],
       "sharedFiles": [
         "customization.ts",
-        "parts.ts"
+        "parts.ts",
+        "style-lease.ts"
       ]
     },
     "MultiSelector": {
