@@ -163,6 +163,17 @@ test('ClipRange length ceiling follows the start', () => {
   assert.match(html, /0:11\.0 – 0:12\.0/);
 });
 
+test('ClipRange sanitizes invalid numbers and never runs past max', () => {
+  const atEnd = renderToStaticMarkup(h(ClipRange, { label: 'Clip range', startLabel: 'Start', lengthLabel: 'Length', max: 12, start: 12, length: 4, onStartChange() {}, onLengthChange() {} }));
+  assert.match(atEnd, /0:12\.0 – 0:12\.0/);
+  assert.doesNotMatch(atEnd, /NaN|Infinity/);
+  const bad = renderToStaticMarkup(h(ClipRange, { label: 'Clip range', startLabel: 'Start', lengthLabel: 'Length', max: Number.NaN, min: Number.NaN, step: 0, start: Number.NaN, length: Number.NaN, onStartChange() {}, onLengthChange() {} }));
+  assert.doesNotMatch(bad, /NaN|Infinity/);
+  const inverted = renderToStaticMarkup(h(ClipRange, { label: 'Clip range', startLabel: 'Start', lengthLabel: 'Length', min: 5, max: 2, start: 2, length: 3, onStartChange() {}, onLengthChange() {} }));
+  assert.doesNotMatch(inverted, /NaN|Infinity/);
+  assert.match(inverted, /0:05\.0 – 0:05\.0/);
+});
+
 test('PaletteSwatches is a radiogroup of named radios sharing one name', () => {
   const swatches = [
     { value: '#1F201C', label: 'Ink #1F201C', color: '#1F201C' },
