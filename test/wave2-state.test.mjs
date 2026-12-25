@@ -254,6 +254,26 @@ test('4. selection: single and multiple modes with roving focus and directional 
   assert.deepEqual(multi.getSnapshot().selected, ['underline']);
 });
 
+test('4b. selection rejects non-integer focus indices and invalid move deltas', () => {
+  const m = createSelectionMachine({ items: ['alpha', 'beta', 'gamma'], initialSelected: ['beta'] });
+  const before = m.getSnapshot();
+  for (const index of [1.5, NaN, Infinity]) {
+    const env = m.send({ type: 'FOCUS', index });
+    assert.equal(env.changed, false, `FOCUS ${index}`);
+    assert.deepEqual(m.getSnapshot(), before);
+  }
+  const move = m.send({ type: 'MOVE_FOCUS', delta: NaN, select: true });
+  assert.equal(move.changed, false);
+  assert.deepEqual(m.getSnapshot(), before);
+
+  const ok = m.send({ type: 'FOCUS', index: 2 });
+  assert.equal(ok.changed, true);
+  assert.equal(ok.next.focusedIndex, 2);
+  const select = m.send({ type: 'MOVE_FOCUS', delta: 1, select: true });
+  assert.equal(select.next.focusedIndex, 0);
+  assert.equal(select.next.value, 'alpha');
+});
+
 test('5. listboxMenu: ArrowDown/Up, Home, End, Enter, Escape, and typeahead skipping disabled options', () => {
   const options = [
     { id: 'new', label: 'New file' },
