@@ -86,6 +86,16 @@ test('the catalog page declares the new categories and places them in a jump gro
   assert.match(page, /'Audio and conversation':\['Audio','Comments','Messaging','Feedback'\]/);
 });
 
+test('comments link preview title survives malformed percent-encoding', () => {
+  const src = recipes(FILES.Comments).get('comments-link-preview');
+  const line = src.match(/const titleOf = [^\n]+/)[0];
+  const titleOf = new Function('u', `${line}; return titleOf(u);`);
+  assert.equal(titleOf(new URL('https://example.com/essays/slow-motion-for-fast-interfaces')), 'Slow Motion For Fast Interfaces');
+  assert.doesNotThrow(() => titleOf(new URL('https://example.com/%E0%A4%A')));
+  assert.equal(typeof titleOf(new URL('https://example.com/%E0%A4%A')), 'string');
+  assert.ok(titleOf(new URL('https://example.com/%E0%A4%A')).length > 0);
+});
+
 test('simulated audio levels stay inside the unit range for any clock time', () => {
   const src = read(FILES.Audio);
   const level = new Function('clamp', `${src.match(/const AU_LEVEL = [^\n]+/)[0]}; return AU_LEVEL;`)((v, a = 0, b = 1) => Math.min(b, Math.max(a, v)));
