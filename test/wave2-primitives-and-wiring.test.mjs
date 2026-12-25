@@ -291,6 +291,13 @@ test('Every handwritten src/ file is strictly <= 300 lines', () => {
   assert.deepEqual(violations, []);
 });
 
+test('Collapsible reports the group next state to onOpenChange', () => {
+  const collapsible = readFileSync('src/primitives/Collapsible/Collapsible.tsx', 'utf8');
+  assert.match(collapsible, /onOpenChange\?\.\(group\.toggleItem\(value\)\)/);
+  const group = readFileSync('src/primitives/CollapsibleGroup/CollapsibleGroup.tsx', 'utf8');
+  assert.match(group, /toggleItem: \(itemValue: string\) => boolean/);
+});
+
 test('MotionFrame and MorphSurface share the style lease and write CSS property names', () => {
   const lease = readFileSync('src/primitives/style-lease.ts', 'utf8');
   assert.match(lease, /export function styleLease/);

@@ -26,8 +26,7 @@ export function Collapsible({ className, slotProps, title, value, open, defaultO
     const toggle = () => {
         const next = !effective;
         if (inGroup) {
-            group.toggleItem(value);
-            onOpenChange?.(next);
+            onOpenChange?.(group.toggleItem(value));
             return;
         }
         setOwn(next);
