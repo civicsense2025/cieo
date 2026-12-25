@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The measurements of a thread's connector: it drops from the parent avatar's centre line and turns into
+/// The measurements of a thread's connector: it drops from the parent avatar's center line and turns into
 /// each reply through a rounded elbow that ends just before the reply's avatar. Offsets are measured from
 /// the comment's leading edge, negative toward the parent's column.
 public struct CommentRailGeometry: Equatable, Sendable {

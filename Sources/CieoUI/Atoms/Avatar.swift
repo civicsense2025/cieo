@@ -203,7 +203,7 @@ public struct Avatar: View {
         return Double(hash % 360) / 360 // literal-ok: whole degrees of hue
     }
 
-    /// The fill and initials colours for a name's hue, tuned for light and dark surfaces.
+    /// The fill and initials colors for a name's hue, tuned for light and dark surfaces.
     public static func nameTint(for name: String, dark: Bool) -> (fill: Color, ink: Color) {
         let hue = nameHue(for: name)
         return dark
