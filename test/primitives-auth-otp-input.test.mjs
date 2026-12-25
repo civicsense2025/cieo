@@ -33,10 +33,11 @@ test('AuthOtpInput normalizes an invalid length instead of looping or allocating
   }
 });
 
-test('AuthOtpInput fires onComplete only when the code becomes complete', () => {
+test('AuthOtpInput deduplicates identical complete values and resets on incomplete input', () => {
   const src = readFileSync('src/primitives/AuthOtpInput/AuthOtpInput.tsx', 'utf8');
-  assert.match(src, /const wasComplete = digits\.every\(d => d !== ''\)/);
-  assert.match(src, /if \(!wasComplete && next\.every\(d => d !== ''\)\) onComplete\?\.\(code\)/);
+  assert.match(src, /lastCompletedRef/);
+  assert.match(src, /if \(lastCompletedRef\.current !== code\)/);
+  assert.match(src, /lastCompletedRef\.current = null/);
 });
 
 test('AuthOtpInput CSS keeps 44px boxes with a visible focus outline', () => {

@@ -7,17 +7,26 @@ import { customizePart } from '../customization.js';
 export function AuthOtpInput({ className, slotProps, id, length = 6, label = 'Verification code', error, disabled, style, onComplete, onChange }) {
     const count = Number.isFinite(length) ? Math.min(12, Math.max(1, Math.trunc(length))) : 6;
     const [digits, setDigits] = useState(() => Array.from({ length: count }, () => ''));
-    if (digits.length !== count)
+    const lastCompletedRef = useRef(null);
+    if (digits.length !== count) {
         setDigits(Array.from({ length: count }, (_, i) => digits[i] ?? ''));
+        lastCompletedRef.current = null;
+    }
     const boxes = useRef([]);
     const describedBy = error ? `${id}-error` : undefined;
     const commit = (next) => {
-        const wasComplete = digits.every(d => d !== '');
         setDigits(next);
         const code = next.join('');
         onChange?.(code);
-        if (!wasComplete && next.every(d => d !== ''))
-            onComplete?.(code);
+        if (next.every(d => d !== '')) {
+            if (lastCompletedRef.current !== code) {
+                lastCompletedRef.current = code;
+                onComplete?.(code);
+            }
+        }
+        else {
+            lastCompletedRef.current = null;
+        }
     };
     const focusBox = (i) => boxes.current[Math.max(0, Math.min(count - 1, i))]?.focus();
     const onPasteText = (text, start) => {
