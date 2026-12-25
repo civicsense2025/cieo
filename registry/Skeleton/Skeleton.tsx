@@ -15,7 +15,8 @@ export interface SkeletonProps {
   motion?: boolean;
 }
 
-export function Skeleton({ className, slotProps, lines = 3, label = 'Loading', motion }: SkeletonProps) {
+export function Skeleton({ className, slotProps, lines: rawLines = 3, label = 'Loading', motion }: SkeletonProps) {
+  const lines = Number.isFinite(rawLines) ? Math.min(12, Math.max(1, Math.trunc(rawLines))) : 3;
   return (
     <span className="cieo cieo-p-skeleton" data-motion={motion === false ? 'off' : undefined} {...customizePart(slotProps?.root, "cieo cieo-p-skeleton", undefined, className)}>
       <span aria-hidden="true" className="cieo-p-skeleton-lines" {...customizePart(slotProps?.lines, "cieo-p-skeleton-lines", undefined)}>

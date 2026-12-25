@@ -14,4 +14,4 @@ export interface SkeletonProps {
     /** False renders the static bar instantly. Defaults to true. */
     motion?: boolean;
 }
-export declare function Skeleton({ className, slotProps, lines, label, motion }: SkeletonProps): import("react/jsx-runtime").JSX.Element;
+export declare function Skeleton({ className, slotProps, lines: rawLines, label, motion }: SkeletonProps): import("react/jsx-runtime").JSX.Element;
