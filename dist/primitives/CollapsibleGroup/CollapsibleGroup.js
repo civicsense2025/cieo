@@ -35,11 +35,13 @@ export function CollapsibleGroup({ className, slotProps, label, multiple, type, 
             isOpen: (id) => openIds.includes(id),
             toggleItem: (id) => {
                 if (isMulti) {
+                    const willOpen = !openIds.includes(id);
                     setOpenIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+                    return willOpen;
                 }
-                else {
-                    setOpenIds((prev) => (prev[0] === id ? (collapsible ? [] : prev) : [id]));
-                }
+                const willOpen = openIds[0] === id ? !collapsible : true;
+                setOpenIds((prev) => (prev[0] === id ? (collapsible ? [] : prev) : [id]));
+                return willOpen;
             },
         };
     }, [coordinated, openIds, isMulti, collapsible, setOpenIds]);

@@ -2,7 +2,7 @@ import { type JSX, type ReactNode } from 'react';
 import type { PrimitivePartProps } from '../parts.js';
 export interface CollapsibleGroupContextValue {
     isOpen: (itemValue: string) => boolean;
-    toggleItem: (itemValue: string) => void;
+    toggleItem: (itemValue: string) => boolean;
 }
 export declare const CollapsibleGroupContext: import("react").Context<CollapsibleGroupContextValue | null>;
 export interface CollapsibleGroupProps {

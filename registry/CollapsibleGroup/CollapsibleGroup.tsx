@@ -7,7 +7,7 @@ import { customizePart } from '../customization.js';
 
 export interface CollapsibleGroupContextValue {
   isOpen: (itemValue: string) => boolean;
-  toggleItem: (itemValue: string) => void;
+  toggleItem: (itemValue: string) => boolean;
 }
 
 export const CollapsibleGroupContext = createContext<CollapsibleGroupContextValue | null>(null);
@@ -88,10 +88,13 @@ export function CollapsibleGroup({
       isOpen: (id: string) => openIds.includes(id),
       toggleItem: (id: string) => {
         if (isMulti) {
+          const willOpen = !openIds.includes(id);
           setOpenIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
-        } else {
-          setOpenIds((prev) => (prev[0] === id ? (collapsible ? [] : prev) : [id]));
+          return willOpen;
         }
+        const willOpen = openIds[0] === id ? !collapsible : true;
+        setOpenIds((prev) => (prev[0] === id ? (collapsible ? [] : prev) : [id]));
+        return willOpen;
       },
     };
   }, [coordinated, openIds, isMulti, collapsible, setOpenIds]);

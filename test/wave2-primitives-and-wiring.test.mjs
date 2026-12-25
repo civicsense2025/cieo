@@ -290,3 +290,10 @@ test('Every handwritten src/ file is strictly <= 300 lines', () => {
   walk('src');
   assert.deepEqual(violations, []);
 });
+
+test('Collapsible reports the group next state to onOpenChange', () => {
+  const collapsible = readFileSync('src/primitives/Collapsible/Collapsible.tsx', 'utf8');
+  assert.match(collapsible, /onOpenChange\?\.\(group\.toggleItem\(value\)\)/);
+  const group = readFileSync('src/primitives/CollapsibleGroup/CollapsibleGroup.tsx', 'utf8');
+  assert.match(group, /toggleItem: \(itemValue: string\) => boolean/);
+});
