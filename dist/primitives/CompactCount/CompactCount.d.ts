@@ -1,7 +1,7 @@
 import type { PrimitivePartProps } from '../parts.js';
-/** Short, locale-aware form of a count: 164, 1.2K, 26.3K, 4M. Negative, fractional and non-finite input is clamped to a whole count of at least 0. */
+/** Short, locale-aware form of a count: 164, 1.2K, 26.3K, 4M. Negative, fractional and non-finite input is clamped to a whole count of at least 0. An invalid locale falls back to en. */
 export declare function formatCompactCount(n: number, locale?: string): string;
-/** Exact form for screen readers and titles: 26,300. */
+/** Exact form for screen readers and titles: 26,300. An invalid locale falls back to en. */
 export declare function formatExactCount(n: number, locale?: string): string;
 export interface CompactCountProps {
     className?: string;

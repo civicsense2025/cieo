@@ -50,14 +50,15 @@ export function ApprovalRequest({ className, slotProps,
   headingLevel = 3,
 }: ApprovalRequestProps) {
   const titleId = useId();
-  const Heading = `h${headingLevel}` as 'h3';
+  const safeHeadingLevel = Number.isInteger(headingLevel) && headingLevel >= 2 && headingLevel <= 6 ? headingLevel : 3;
+  const Heading = `h${safeHeadingLevel}` as 'h3';
   const pending = approval.status === 'pending';
   const locked = busy !== null;
   return (
     <section className="cieo cieo-p-approval-request" aria-labelledby={titleId} data-status={approval.status} aria-busy={pending && locked ? true : undefined} {...customizePart(slotProps?.root, "cieo cieo-p-approval-request", undefined, className)}>
       <Heading id={titleId}>{approval.title ?? fallbackTitle}</Heading>
       {approval.detail ? <p data-detail>{approval.detail}</p> : null}
-      <p data-status-text>{APPROVAL_STATUS_WORDS[approval.status]}</p>
+      <p data-status-text>{Object.hasOwn(APPROVAL_STATUS_WORDS, approval.status) ? APPROVAL_STATUS_WORDS[approval.status] : approval.status}</p>
       {pending ? (
         <div data-actions>
           <Button variant="primary" state={busy === 'approve' ? 'pending' : 'idle'} pendingLabel={`${approveLabel}: sending`} aria-disabled={locked || undefined} onClick={onApprove}>

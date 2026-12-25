@@ -11,6 +11,7 @@ import {
   createSheetDetentsMachine,
   createSelectionMachine,
   createListboxMenuMachine,
+  reduceListboxMenu,
   createReorderMachine,
   createFieldValidationMachine,
   createToastQueueMachine,
@@ -205,6 +206,28 @@ test('3. sheetDetents: sorts detents, DRAG, RELEASE with projectToDetent + veloc
   assert.equal(dis.haptic, 'drop');
 });
 
+test('3b. sheetDetents rejects non-integer indices and ignores invalid snap targets', () => {
+  assert.throws(() => createSheetDetentsMachine({ initialIndex: 1.5 }), RangeError);
+  assert.throws(() => createSheetDetentsMachine({ initialIndex: NaN }), RangeError);
+  assert.throws(() => createSheetDetentsMachine({ initialDetent: NaN }), RangeError);
+
+  const m = createSheetDetentsMachine({ detents: [0, 0.5, 1], initialIndex: 1 });
+  const before = m.getSnapshot();
+  for (const event of [
+    { type: 'SNAP_TO', index: 1.5 },
+    { type: 'SNAP_TO', index: NaN },
+    { type: 'SNAP_TO', detent: NaN },
+  ]) {
+    const env = m.send(event);
+    assert.equal(env.changed, false, JSON.stringify(event));
+    assert.deepEqual(m.getSnapshot(), before, JSON.stringify(event));
+  }
+  const ok = m.send({ type: 'SNAP_TO', index: 2 });
+  assert.equal(ok.changed, true);
+  assert.equal(ok.next.index, 2);
+  assert.equal(ok.next.position, 1);
+});
+
 test('4. selection: single and multiple modes with roving focus and directional sign', () => {
   const single = createSelectionMachine({ items: ['alpha', 'beta', 'gamma'], initialSelected: ['beta'] });
   assert.equal(single.getSnapshot().value, 'beta');
@@ -230,6 +253,26 @@ test('4. selection: single and multiple modes with roving focus and directional 
   assert.deepEqual(multi.getSnapshot().selected, ['bold', 'underline']);
   multi.send({ type: 'TOGGLE', value: 'bold' });
   assert.deepEqual(multi.getSnapshot().selected, ['underline']);
+});
+
+test('4b. selection rejects non-integer focus indices and invalid move deltas', () => {
+  const m = createSelectionMachine({ items: ['alpha', 'beta', 'gamma'], initialSelected: ['beta'] });
+  const before = m.getSnapshot();
+  for (const index of [1.5, NaN, Infinity]) {
+    const env = m.send({ type: 'FOCUS', index });
+    assert.equal(env.changed, false, `FOCUS ${index}`);
+    assert.deepEqual(m.getSnapshot(), before);
+  }
+  const move = m.send({ type: 'MOVE_FOCUS', delta: NaN, select: true });
+  assert.equal(move.changed, false);
+  assert.deepEqual(m.getSnapshot(), before);
+
+  const ok = m.send({ type: 'FOCUS', index: 2 });
+  assert.equal(ok.changed, true);
+  assert.equal(ok.next.focusedIndex, 2);
+  const select = m.send({ type: 'MOVE_FOCUS', delta: 1, select: true });
+  assert.equal(select.next.focusedIndex, 0);
+  assert.equal(select.next.value, 'alpha');
 });
 
 test('5. listboxMenu: ArrowDown/Up, Home, End, Enter, Escape, and typeahead skipping disabled options', () => {
@@ -274,6 +317,30 @@ test('5. listboxMenu: ArrowDown/Up, Home, End, Enter, Escape, and typeahead skip
   assert.equal(esc.next.selectedId, 'prefs');
 });
 
+test('5b. listboxMenu ignores non-integer highlights and survives a fractional active index', () => {
+  const options = [{ id: 'a', label: 'Apple' }, { id: 'b', label: 'Banana' }, { id: 'c', label: 'Cherry' }];
+  const m = createListboxMenuMachine({ options });
+  m.send({ type: 'OPEN' });
+  const before = m.getSnapshot();
+  for (const index of [1.5, NaN, Infinity]) {
+    const env = m.send({ type: 'HIGHLIGHT', index });
+    assert.equal(env.changed, false, `HIGHLIGHT ${index}`);
+    assert.deepEqual(m.getSnapshot(), before);
+  }
+  const down = m.send({ type: 'KEY_DOWN', key: 'ArrowDown', timeMs: 10 });
+  assert.equal(down.next.activeIndex, 1);
+  const typeahead = m.send({ type: 'KEY_DOWN', key: 'c', timeMs: 20 });
+  assert.equal(typeahead.next.activeIndex, 2);
+
+  const bad = { ...m.getSnapshot(), activeIndex: 1.5 };
+  const shrunk = reduceListboxMenu(bad, { type: 'SET_OPTIONS', options: [{ id: 'a', label: 'Apple' }] });
+  assert.equal(shrunk.next.activeIndex, 0);
+  const stepped = reduceListboxMenu(bad, { type: 'KEY_DOWN', key: 'ArrowDown', timeMs: 30 });
+  assert.equal(stepped.next.activeIndex, 0);
+  const typed = reduceListboxMenu({ ...bad, typeaheadBuffer: '', lastTypeaheadMs: -Infinity }, { type: 'KEY_DOWN', key: 'b', timeMs: 40 });
+  assert.equal(typed.next.activeIndex, 1);
+});
+
 test('6. reorder: active dragged ID, target index, displacement signs, haptics, and announcements', () => {
   const m = createReorderMachine({ order: ['a', 'b', 'c', 'd'], labels: { a: 'Alpha', b: 'Beta', c: 'Gamma', d: 'Delta' } });
   const lift = m.send({ type: 'LIFT', id: 'b', mode: 'keyboard' });
@@ -297,6 +364,20 @@ test('6. reorder: active dragged ID, target index, displacement signs, haptics, 
   assert.deepEqual(drop.next.order, ['a', 'c', 'd', 'b']);
   assert.equal(drop.next.activeId, null);
   assert.match(drop.announcement ?? '', /position 4 of 4/);
+});
+
+test('6b. reorder ignores non-integer move targets', () => {
+  const m = createReorderMachine({ order: ['a', 'b', 'c'] });
+  m.send({ type: 'LIFT', id: 'a', mode: 'keyboard' });
+  const before = m.getSnapshot();
+  for (const overIndex of [NaN, 1.5, Infinity]) {
+    const env = m.send({ type: 'MOVE', overIndex });
+    assert.equal(env.changed, false, `MOVE ${overIndex}`);
+    assert.deepEqual(m.getSnapshot(), before);
+  }
+  const drop = m.send({ type: 'DROP' });
+  assert.deepEqual(drop.next.order, ['a', 'b', 'c']);
+  assert.match(drop.announcement ?? '', /position 1 of 3/);
 });
 
 test('7. fieldValidation: reward early on input when invalid, punish late on blur, preserve message', () => {
@@ -363,6 +444,18 @@ test('8. toastQueue: bounded maxVisible, priority ordering, pause/resume, swipe 
   q.tick(2000);
   assert.deepEqual(q.getSnapshot().visible.map((t) => t.id), ['t4', 't3']);
   assert.equal(q.getSnapshot().queued.length, 0);
+});
+
+test('8b. toastQueue ignores non-finite and negative ticks', () => {
+  const q = createToastQueueMachine({ maxVisible: 2 });
+  q.enqueue({ id: 't1', message: 'Saved', durationMs: 3000 });
+  const before = q.getSnapshot();
+  for (const delta of [NaN, Infinity, -Infinity, -1000]) {
+    q.tick(delta);
+    assert.deepEqual(q.getSnapshot(), before, `tick ${delta}`);
+  }
+  q.tick(1000);
+  assert.equal(q.getSnapshot().visible[0].remainingMs, 2000);
 });
 
 test('cieo/state/react hooks render cleanly on the server via useSyncExternalStore', () => {

@@ -290,3 +290,9 @@ test('Every handwritten src/ file is strictly <= 300 lines', () => {
   walk('src');
   assert.deepEqual(violations, []);
 });
+
+test('preset lookups ignore prototype keys', () => {
+  for (const f of ['src/primitives/MotionFrame/MotionFrame.tsx', 'src/primitives/MorphSurface/MorphSurface.tsx', 'src/primitives/StaggerGroup/StaggerGroup.tsx', 'src/react/hooks.ts', 'src/react/gesture.ts']) {
+    assert.match(readFileSync(f, 'utf8'), /Object\.hasOwn\(S, p\)/, f);
+  }
+});

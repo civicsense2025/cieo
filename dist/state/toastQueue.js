@@ -96,7 +96,7 @@ export function createToastQueueMachine(options = {}) {
             };
         },
         tick(deltaMs) {
-            if (state.paused || state.visible.length === 0)
+            if (state.paused || state.visible.length === 0 || !Number.isFinite(deltaMs) || deltaMs < 0)
                 return;
             const updated = state.visible.map((t) => ({
                 ...t,

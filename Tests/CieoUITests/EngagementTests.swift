@@ -86,7 +86,7 @@ final class EngagementTests: XCTestCase {
     func testOnlyHttpAndHttpsLinksAreShareable() {
         XCTAssertTrue(ShareButton.isShareableURL("https://example.com/p/1"))
         XCTAssertTrue(ShareButton.isShareableURL("http://example.com"))
-        for url in ["javascript:alert(1)", "data:text/html,hi", "ftp://x.com", "/relative", "", "not a url"] {
+        for url in ["javascript:alert(1)", "data:text/html,hi", "ftp://x.com", "/relative", "", "not a url", "https://user:secret@example.com/p/1", "https://user@example.com/p/1"] {
             XCTAssertFalse(ShareButton.isShareableURL(url), url)
         }
     }
@@ -94,7 +94,7 @@ final class EngagementTests: XCTestCase {
     func testIconOnlyShareKeepsTheLinkGuard() {
         XCTAssertEqual(ShareButton(urlString: "https://example.com/p/1", display: .iconOnly).url?.absoluteString,
                        "https://example.com/p/1")
-        for url in ["javascript:alert(1)", "data:text/html,hi", "ftp://x.com", "/relative", ""] {
+        for url in ["javascript:alert(1)", "data:text/html,hi", "ftp://x.com", "/relative", "", "https://user:secret@example.com/p/1", "https://user@example.com/p/1"] {
             XCTAssertNil(ShareButton(urlString: url, display: .iconOnly).url, url)
         }
         XCTAssertNil(ShareButton(nil, display: .iconOnly).url)

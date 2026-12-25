@@ -43,14 +43,16 @@ function nearestIndex(detents: readonly number[], target: number): number {
 
 export function createInitialSheetDetentsState(options: SheetDetentsOptions = {}): SheetDetentsState {
   const detents = normalizeDetents(options.detents ?? [0, 0.5, 0.9]);
-  const index =
-    options.initialIndex !== undefined
-      ? Math.min(detents.length - 1, Math.max(0, options.initialIndex))
-      : options.initialDetent !== undefined
-        ? nearestIndex(detents, options.initialDetent)
-        : detents.length > 1 && detents[0] === 0
-          ? 1
-          : 0;
+  let index: number;
+  if (options.initialIndex !== undefined) {
+    if (!Number.isInteger(options.initialIndex)) throw new RangeError('initialIndex must be an integer');
+    index = Math.min(detents.length - 1, Math.max(0, options.initialIndex));
+  } else if (options.initialDetent !== undefined) {
+    if (!Number.isFinite(options.initialDetent)) throw new RangeError('initialDetent must be a finite number');
+    index = nearestIndex(detents, options.initialDetent);
+  } else {
+    index = detents.length > 1 && detents[0] === 0 ? 1 : 0;
+  }
   return { detents, index, position: detents[index]!, dragging: false };
 }
 
@@ -93,6 +95,8 @@ export function reduceSheetDetents(
       };
     }
     case 'SNAP_TO': {
+      if (event.index !== undefined && !Number.isInteger(event.index)) return unchanged(state, event);
+      if (event.index === undefined && event.detent !== undefined && !Number.isFinite(event.detent)) return unchanged(state, event);
       const nextIdx =
         event.index !== undefined
           ? Math.min(state.detents.length - 1, Math.max(0, event.index))

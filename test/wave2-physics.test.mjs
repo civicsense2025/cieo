@@ -47,6 +47,12 @@ test('projectToDetent snaps to nearest below threshold and projects/steps on fli
   assert.equal(projectToDetent(0.05, 550, norm, 450), 0.4, 'moderate upward flick from 0.05 lands on middle detent 0.4');
   assert.equal(projectToDetent(0.05, 1800, norm, 450), 0.9, 'fast upward fling from 0.05 reaches top detent 0.9');
 
+  // Slow drags on unitless detents are not flicks: velocity is px/s, not ratio/s.
+  assert.equal(projectToDetent(0.2, 5, [0, 0.5, 1], 450), 0, 'slow upward drag stays at the nearest detent');
+  assert.equal(projectToDetent(0.2, -5, [0, 0.5, 1], 450), 0, 'slow downward drag stays at the nearest detent');
+  assert.equal(projectToDetent(0.2, 10, [0, 0.5, 1], 450), 0, '10 px/s is below the 450 px/s flick threshold');
+  assert.equal(projectToDetent(0.2, 450, [0, 0.5, 1], 450), 0.5, 'at the threshold the drag flicks to the next detent');
+
   const pxDetents = [0, 300, 600];
   assert.equal(projectToDetent(120, 100, pxDetents, 450), 0);
   assert.equal(projectToDetent(120, 600, pxDetents, 450), 300);
@@ -74,6 +80,43 @@ test('PointerVelocityTracker computes px/s velocity, prunes stale samples on pau
   assert.ok(tracker.velocity().x > 500);
   tracker.reset();
   assert.deepEqual(tracker.velocity(), { x: 0, y: 0 });
+});
+
+test('PointerVelocityTracker rejects non-finite configuration', () => {
+  assert.throws(() => new PointerVelocityTracker(NaN, 4), RangeError);
+  assert.throws(() => new PointerVelocityTracker(100, NaN), RangeError);
+  assert.throws(() => new PointerVelocityTracker(Infinity, 4), RangeError);
+  assert.throws(() => new PointerVelocityTracker(100, Infinity), RangeError);
+});
+
+test('PointerVelocityTracker bounds window and sample count with integer ceilings', () => {
+  const tracker = new PointerVelocityTracker(1e9, 1e9);
+  for (let i = 0; i < 1000; i += 1) tracker.addSample(i, 0, i);
+  assert.equal(tracker.samples.length, 256);
+  assert.ok(tracker.samples[0].t >= 999 - 10_000);
+  const v = tracker.velocity();
+  assert.ok(Math.abs(v.x - 1000) < 1e-6, `expected 1000px/s, got ${v.x}`);
+  const fractional = new PointerVelocityTracker(100, 3.9);
+  for (let i = 0; i < 10; i += 1) fractional.addSample(i * 10, 0, i * 10);
+  assert.equal(fractional.samples.length, 3);
+  assert.ok(Number.isInteger(fractional.maxSamples));
+  const wide = new PointerVelocityTracker(1e9, 16);
+  wide.addSample(0, 0, 0);
+  wide.addSample(0, 0, 5000);
+  wide.addSample(0, 0, 15000);
+  assert.deepEqual(wide.samples.map((s) => s.t), [5000, 15000]);
+});
+
+test('PointerVelocityTracker treats an out-of-order sample as a new window', () => {
+  const tracker = new PointerVelocityTracker();
+  tracker.addSample(0, 0, 0);
+  tracker.addSample(10, 0, 10);
+  assert.ok(Math.abs(tracker.velocity().x - 1000) < 1e-6);
+  tracker.addSample(5, 0, 5);
+  assert.deepEqual(tracker.samples.map((s) => s.t), [5]);
+  assert.deepEqual(tracker.velocity(), { x: 0, y: 0 });
+  tracker.addSample(15, 0, 15);
+  assert.ok(Math.abs(tracker.velocity().x - 1000) < 1e-6);
 });
 
 test('SpringVector2D and SpringRect preserve C1 velocity continuity across mid-flight retargets and release', () => {
@@ -109,6 +152,24 @@ test('SpringVector2D and SpringRect preserve C1 velocity continuity across mid-f
 
   const rEnd = rect.sample(10);
   assert.deepEqual(rEnd, { x: 10, y: 20, width: 120, height: 48, radius: 10, moving: false });
+});
+
+test('SpringVector2D and SpringRect reject invalid values without partially mutating state', () => {
+  const vec = new SpringVector2D({ x: 0, y: 0 }, 0, { w: 22 });
+  assert.throws(() => vec.retarget({ x: 100, y: NaN }, 0), RangeError);
+  assert.deepEqual(vec.target, { x: 0, y: 0 });
+  assert.throws(() => vec.release({ x: 0, y: 0 }, { x: 0, y: NaN }, { x: 10, y: 10 }, 0), RangeError);
+  assert.deepEqual(vec.target, { x: 0, y: 0 });
+  assert.throws(() => vec.jump({ x: 10, y: Infinity }, 0), RangeError);
+  assert.deepEqual(vec.target, { x: 0, y: 0 });
+
+  const rect = new SpringRect({ x: 10, y: 20, width: 120, height: 48, radius: 10 }, 0, { w: 22 });
+  assert.throws(() => rect.retarget({ x: 0, y: 0, width: 360, height: 480, radius: NaN }, 0), RangeError);
+  assert.deepEqual(rect.target, { x: 10, y: 20, width: 120, height: 48, radius: 10 });
+  assert.throws(() => rect.release({ x: 0, y: 0, width: 1, height: 1 }, { x: 0, y: 0, width: NaN }, { x: 1, y: 1, width: 2, height: 2 }, 0), RangeError);
+  assert.deepEqual(rect.target, { x: 10, y: 20, width: 120, height: 48, radius: 10 });
+  assert.throws(() => rect.jump({ x: 0, y: 0, width: 1, height: 1, radius: Infinity }, 0), RangeError);
+  assert.deepEqual(rect.target, { x: 10, y: 20, width: 120, height: 48, radius: 10 });
 });
 
 test('useGestureSpring and useSharedAxis are SSR-safe and drive rubberBand + release velocity handoff', () => {

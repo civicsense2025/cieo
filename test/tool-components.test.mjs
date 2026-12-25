@@ -134,6 +134,12 @@ test('Toast deadline pauses on hover/focus and resumes with the time left', () =
   assert.deepEqual(pauseToastDeadline(startToastDeadline(5000, 1000), 7000), { remaining: 0, firesAt: null });
   assert.deepEqual(startToastDeadline(0, 1000), { remaining: 0, firesAt: null });
   assert.deepEqual(startToastDeadline(-5, 1000), { remaining: 0, firesAt: null });
+  assert.deepEqual(startToastDeadline(Number.NaN, 1000), { remaining: 0, firesAt: null });
+  assert.deepEqual(startToastDeadline(Number.POSITIVE_INFINITY, 1000), { remaining: 0, firesAt: null });
+  assert.deepEqual(startToastDeadline(1e12, 1000), { remaining: 2_147_483_647, firesAt: 1000 + 2_147_483_647 });
+  assert.deepEqual(startToastDeadline(5000, Number.NaN), { remaining: 5000, firesAt: 5000 });
+  assert.deepEqual(pauseToastDeadline({ remaining: 5000, firesAt: 6000 }, Number.NaN), { remaining: 6000, firesAt: null });
+  assert.equal(resumeToastDelay({ remaining: Number.NaN, firesAt: null }), 0);
   const code = src('Toast');
   for (const marker of ['onPointerEnter', 'onPointerLeave', 'onFocus={pause}', 'onBlur', 'relatedTarget', 'startToastDeadline', 'pauseToastDeadline', 'resumeToastDelay']) {
     assert.ok(code.includes(marker), `missing marker: ${marker}`);
@@ -161,6 +167,17 @@ test('formatClipTime renders m:ss.t and clamps garbage', () => {
 test('ClipRange length ceiling follows the start', () => {
   const html = renderToStaticMarkup(h(ClipRange, { label: 'Clip range', startLabel: 'Start', lengthLabel: 'Length', max: 12, start: 11, length: 4, onStartChange() {}, onLengthChange() {} }));
   assert.match(html, /0:11\.0 – 0:12\.0/);
+});
+
+test('ClipRange sanitizes invalid numbers and never runs past max', () => {
+  const atEnd = renderToStaticMarkup(h(ClipRange, { label: 'Clip range', startLabel: 'Start', lengthLabel: 'Length', max: 12, start: 12, length: 4, onStartChange() {}, onLengthChange() {} }));
+  assert.match(atEnd, /0:12\.0 – 0:12\.0/);
+  assert.doesNotMatch(atEnd, /NaN|Infinity/);
+  const bad = renderToStaticMarkup(h(ClipRange, { label: 'Clip range', startLabel: 'Start', lengthLabel: 'Length', max: Number.NaN, min: Number.NaN, step: 0, start: Number.NaN, length: Number.NaN, onStartChange() {}, onLengthChange() {} }));
+  assert.doesNotMatch(bad, /NaN|Infinity/);
+  const inverted = renderToStaticMarkup(h(ClipRange, { label: 'Clip range', startLabel: 'Start', lengthLabel: 'Length', min: 5, max: 2, start: 2, length: 3, onStartChange() {}, onLengthChange() {} }));
+  assert.doesNotMatch(inverted, /NaN|Infinity/);
+  assert.match(inverted, /0:05\.0 – 0:05\.0/);
 });
 
 test('PaletteSwatches is a radiogroup of named radios sharing one name', () => {

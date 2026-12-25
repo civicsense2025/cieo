@@ -5,6 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Skeleton } from '../dist/primitives/Skeleton/Skeleton.js';
+import { Heading } from '../dist/primitives/Heading/Heading.js';
 
 const COMPS = [
   { name: 'Avatar', id: 'core.avatar', marker: /cieo-p-avatar-one/ },
@@ -86,6 +87,14 @@ test('Skeleton CSS pulses with a prefers-reduced-motion guard', () => {
   assert.match(css, /@keyframes/);
   assert.match(css, /prefers-reduced-motion/);
   assert.match(css, /animation:\s*none/);
+});
+
+test('Heading falls back to h2 for an invalid level', () => {
+  for (const level of [0, 7, Number.NaN, '2><img src=x>']) {
+    const html = renderToStaticMarkup(h(Heading, { level }, 'Title'));
+    assert.match(html, /^<h2 data-level="2"/);
+    assert.doesNotMatch(html, /<h0|<h7|<hNaN|<img/);
+  }
 });
 
 test('Heading CSS scales per data-level with zero margin', () => {

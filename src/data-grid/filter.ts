@@ -47,7 +47,7 @@ function compareNumbers(operator: FilterOperator, a: number, b: number): boolean
 
 /* Whether one value satisfies one rule. The caller has already found the property. */
 function ruleHolds(def: PropertyDef, value: CellValue, rule: FilterRule): boolean {
-  if (!OPERATORS_BY_TYPE[def.type].includes(rule.operator)) return true;
+  if (!Object.hasOwn(OPERATORS_BY_TYPE, def.type) || !OPERATORS_BY_TYPE[def.type].includes(rule.operator)) return true;
   // A checkbox that is not set counts as unchecked.
   if (def.type === 'checkbox') return rule.operator === 'checked' ? value === true : value !== true;
   if (rule.operator === 'isEmpty') return isEmptyValue(value);

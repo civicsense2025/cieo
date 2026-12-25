@@ -16,6 +16,7 @@ export interface GridProps {
 }
 
 export function Grid({ className, slotProps, columns = 12, gap = 'md', children }: GridProps) {
+  columns = Number.isInteger(columns) && columns >= 1 && columns <= 12 ? columns : 12;
   return (
     <div data-columns={columns} data-gap={gap} style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }} className="cieo cieo-grid" {...customizePart(slotProps?.root, "cieo cieo-grid", { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }, className)}>
       {children}

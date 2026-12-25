@@ -8,7 +8,7 @@ import type { PrimitivePartProps } from '../parts.js';
 import { customizePart } from '../customization.js';
 
 const useIso = typeof window === 'undefined' ? useEffect : useLayoutEffect;
-const cfgOf = (p: Preset | SpringConfig): SpringConfig => (typeof p === 'string' ? S[p] : p);
+const cfgOf = (p: Preset | SpringConfig): SpringConfig => (typeof p === 'string' ? (Object.hasOwn(S, p) ? S[p] : S.base) : p);
 
 /** Computes per-item stagger delays (in milliseconds) strictly bounded by `budgetMs`. */
 export function computeStaggerDelays(count: number, stepMs = 40, budgetMs = 300): number[] {

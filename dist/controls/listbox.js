@@ -1,7 +1,7 @@
 /* Keyboard model for a select-only combobox (WAI-ARIA APG pattern). Pure: no DOM and no React, so it is unit-tested
    on its own. Focus stays on the combobox; the active option is announced through aria-activedescendant. */
 const PAGE = 10;
-const enabled = (items, i) => i >= 0 && i < items.length && !items[i].disabled;
+const enabled = (items, i) => Number.isInteger(i) && i >= 0 && i < items.length && !items[i].disabled;
 export function firstEnabled(items) {
     return items.findIndex((it) => !it.disabled);
 }
@@ -58,7 +58,8 @@ export class Typeahead {
         }
         const query = same ? this.buffer[0] : this.buffer;
         /* A fresh or repeated single character starts after the active option; a longer string may match the active one. */
-        const start = query.length === 1 ? from + 1 : Math.max(from, 0);
+        const base = Number.isInteger(from) ? from : -1;
+        const start = query.length === 1 ? base + 1 : Math.max(base, 0);
         const n = items.length;
         /* Lazily lowercase each visited enabled label and stop at the first match: an immediate match reads O(1)
            labels instead of lowercasing all N up front, and disabled labels are never touched. */
