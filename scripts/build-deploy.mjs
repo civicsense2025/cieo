@@ -92,7 +92,7 @@ export function assertSafeOut(out, repo = root) {
     if (up === '' || (!up.startsWith('..') && !isAbsolute(up))) throw new Error(`Refusing to delete '${out}': it is or contains the repository`);
     return;
   }
-  if (down.includes(sep) || !down.startsWith('.') || down === '.git' || down === '.github') throw new Error(`Refusing to delete and rebuild '${out}': use a hidden folder such as .deploy, or one outside the repo`);
+  if (down.includes(sep) || !down.startsWith('.') || down.startsWith('.git')) throw new Error(`Refusing to delete and rebuild '${out}': use a hidden folder such as .deploy, or one outside the repo`);
   if (existsSync(out) && !statSync(out).isDirectory()) throw new Error(`Refusing to delete '${out}': it is not a folder`);
 }
 
