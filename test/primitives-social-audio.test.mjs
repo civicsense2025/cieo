@@ -17,6 +17,13 @@ test('formatCompactCount shortens like a feed and clamps bad input to a whole co
   assert.equal(formatExactCount(26300), '26,300');
 });
 
+test('CompactCount falls back to en for an invalid locale instead of throwing', () => {
+  assert.equal(formatCompactCount(26300, 'not_a_locale'), '26.3K');
+  assert.equal(formatExactCount(26300, ''), '26,300');
+  const html = renderToStaticMarkup(h(CompactCount, { value: 26300, locale: 'not_a_locale', motion: false }));
+  assert.match(html, /26\.3K/);
+});
+
 test('CompactCount shows the short form and speaks the exact one; zero hides by default', () => {
   const html = renderToStaticMarkup(h(CompactCount, { value: 26300, unit: 'views', motion: false }));
   assert.match(html, /<span aria-hidden="true">26\.3K<\/span>/);
