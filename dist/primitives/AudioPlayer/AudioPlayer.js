@@ -122,7 +122,7 @@ export function AudioPlayer({ className, slotProps, src, label, peaks, duration,
     };
     const seek = (t) => {
         const a = audio.current;
-        if (!a)
+        if (!a || !Number.isFinite(t))
             return;
         a.currentTime = t;
         paint(t);
