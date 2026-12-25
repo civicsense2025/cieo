@@ -47,6 +47,12 @@ test('projectToDetent snaps to nearest below threshold and projects/steps on fli
   assert.equal(projectToDetent(0.05, 550, norm, 450), 0.4, 'moderate upward flick from 0.05 lands on middle detent 0.4');
   assert.equal(projectToDetent(0.05, 1800, norm, 450), 0.9, 'fast upward fling from 0.05 reaches top detent 0.9');
 
+  // Slow drags on unitless detents are not flicks: velocity is px/s, not ratio/s.
+  assert.equal(projectToDetent(0.2, 5, [0, 0.5, 1], 450), 0, 'slow upward drag stays at the nearest detent');
+  assert.equal(projectToDetent(0.2, -5, [0, 0.5, 1], 450), 0, 'slow downward drag stays at the nearest detent');
+  assert.equal(projectToDetent(0.2, 10, [0, 0.5, 1], 450), 0, '10 px/s is below the 450 px/s flick threshold');
+  assert.equal(projectToDetent(0.2, 450, [0, 0.5, 1], 450), 0.5, 'at the threshold the drag flicks to the next detent');
+
   const pxDetents = [0, 300, 600];
   assert.equal(projectToDetent(120, 100, pxDetents, 450), 0);
   assert.equal(projectToDetent(120, 600, pxDetents, 450), 300);

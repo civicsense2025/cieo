@@ -52,13 +52,8 @@ export function projectToDetent(
 
   // Normalize px/s pointer velocity when detents are expressed in unitless [0..1] ratios.
   if (span > 0 && span <= 2 && velocityThreshold > 10) {
-    if (Math.abs(velocity) > 10) {
-      scaledVelocity = velocity / 800;
-      isFlick = Math.abs(velocity) >= velocityThreshold;
-    } else {
-      scaledVelocity = velocity;
-      isFlick = Math.abs(velocity) * 800 >= velocityThreshold;
-    }
+    scaledVelocity = velocity / 800;
+    isFlick = Math.abs(velocity) >= velocityThreshold;
   }
 
   if (!isFlick || velocity === 0) return sorted[nearestIndex(value)]!;
