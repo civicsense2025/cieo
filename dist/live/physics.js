@@ -74,6 +74,9 @@ export function projectToDetent(value, velocity, detents, velocityThreshold = 45
 export class PointerVelocityTracker {
     constructor(windowMs = 100, maxSamples = 16) {
         this.samples = [];
+        if (!Number.isFinite(windowMs) || !Number.isFinite(maxSamples)) {
+            throw new RangeError('PointerVelocityTracker requires finite windowMs and maxSamples');
+        }
         this.windowMs = Math.max(16, windowMs);
         this.maxSamples = Math.max(2, maxSamples);
     }

@@ -91,6 +91,9 @@ export class PointerVelocityTracker {
   private readonly maxSamples: number;
 
   constructor(windowMs = 100, maxSamples = 16) {
+    if (!Number.isFinite(windowMs) || !Number.isFinite(maxSamples)) {
+      throw new RangeError('PointerVelocityTracker requires finite windowMs and maxSamples');
+    }
     this.windowMs = Math.max(16, windowMs);
     this.maxSamples = Math.max(2, maxSamples);
   }

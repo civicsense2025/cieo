@@ -76,6 +76,13 @@ test('PointerVelocityTracker computes px/s velocity, prunes stale samples on pau
   assert.deepEqual(tracker.velocity(), { x: 0, y: 0 });
 });
 
+test('PointerVelocityTracker rejects non-finite configuration', () => {
+  assert.throws(() => new PointerVelocityTracker(NaN, 4), RangeError);
+  assert.throws(() => new PointerVelocityTracker(100, NaN), RangeError);
+  assert.throws(() => new PointerVelocityTracker(Infinity, 4), RangeError);
+  assert.throws(() => new PointerVelocityTracker(100, Infinity), RangeError);
+});
+
 test('SpringVector2D and SpringRect preserve C1 velocity continuity across mid-flight retargets and release', () => {
   const vec = new SpringVector2D({ x: 0, y: 0 }, 0, { w: 22, zeta: 0.8 });
   vec.retarget({ x: 100, y: -50 }, 0);
