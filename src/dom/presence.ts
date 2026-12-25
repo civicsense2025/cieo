@@ -119,15 +119,38 @@ export function swap(host: Element, next: string | Node, opts: SwapOptions = {})
 }
 
 const IDENTITY: Record<string, number> = { x: 0, y: 0, scale: 1, opacity: 1 };
-const tracked = new WeakMap<Element, { tracks: Map<string, Track>; job: Cancel | null; fresh: boolean; lx: number; ly: number; ls: number; lo: number; ltClear: boolean; loClear: boolean; lc: Map<string, number> }>();
+interface TrackedRec {
+  tracks: Map<string, Track>;
+  job: Cancel | null;
+  fresh: boolean;
+  lx: number;
+  ly: number;
+  ls: number;
+  lo: number;
+  ltClear: boolean;
+  loClear: boolean;
+  lc: Map<string, number>;
+  transform: string;
+  transformPriority: string;
+  willChange: string;
+  willChangePriority: string;
+  willSet: boolean;
+}
+const tracked = new WeakMap<Element, TrackedRec>();
 
 export function track(el: Element, prop: string, value: number, opts: { kind?: MotionKind; cfg?: SpringConfig } = {}): Cancel {
   const kind = opts.kind || 'feedback';
   const custom = prop.startsWith('--');
-  if (!custom && !(prop in IDENTITY)) throw new TypeError(`track cannot move ${prop}`);
+  if (!custom && !Object.hasOwn(IDENTITY, prop)) throw new TypeError(`track cannot move ${prop}`);
+  if (!Number.isFinite(value)) throw new RangeError('track requires a finite value');
   let rec = tracked.get(el);
   if (!rec) {
-    rec = { tracks: new Map(), job: null, fresh: true, lx: 0, ly: 0, ls: 1, lo: 1, ltClear: true, loClear: true, lc: new Map() };
+    const s = st(el);
+    rec = {
+      tracks: new Map(), job: null, fresh: true, lx: 0, ly: 0, ls: 1, lo: 1, ltClear: true, loClear: true, lc: new Map(),
+      transform: s.getPropertyValue('transform'), transformPriority: s.getPropertyPriority('transform'),
+      willChange: '', willChangePriority: '', willSet: false,
+    };
     tracked.set(el, rec);
   }
   const r = rec;
@@ -145,7 +168,12 @@ export function track(el: Element, prop: string, value: number, opts: { kind?: M
     if (tx !== undefined || ty !== undefined || ts !== undefined) {
       const tClear = !(x || y || s !== 1);
       if (first || tClear !== r.ltClear || Math.abs(x - r.lx) >= 0.01 || Math.abs(y - r.ly) >= 0.01 || Math.abs(s - r.ls) >= 0.0005) {
-        st(el).transform = tClear ? '' : `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) scale(${s.toFixed(4)})`;
+        if (tClear) {
+          if (r.transform) st(el).setProperty('transform', r.transform, r.transformPriority);
+          else st(el).removeProperty('transform');
+        } else {
+          st(el).transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) scale(${s.toFixed(4)})`;
+        }
         r.lx = x;
         r.ly = y;
         r.ls = s;
@@ -175,7 +203,11 @@ export function track(el: Element, prop: string, value: number, opts: { kind?: M
   const settle = () => {
     r.tracks.forEach((tr) => tr.jump(tr.target));
     draw(now(), true);
-    st(el).removeProperty('will-change');
+    if (r.willSet) {
+      if (r.willChange) st(el).setProperty('will-change', r.willChange, r.willChangePriority);
+      else st(el).removeProperty('will-change');
+      r.willSet = false;
+    }
     if (r.job && owners.get(el) === r.job) owners.delete(el);
     r.job = null;
     if (!el.getAttribute('style')) el.removeAttribute('style');
@@ -189,14 +221,21 @@ export function track(el: Element, prop: string, value: number, opts: { kind?: M
   r.tracks.get(prop)!.set(value, config(kind, opts.cfg || S.base));
   if (!r.job) {
     owners.get(el)?.();
-    st(el).willChange = 'transform, opacity';
-    r.job = run({ kind, step: (t) => {
+    const s = st(el);
+    r.willChange = s.getPropertyValue('will-change');
+    r.willChangePriority = s.getPropertyPriority('will-change');
+    r.willSet = true;
+    s.willChange = 'transform, opacity';
+    const job = run({ kind, step: (t) => {
       draw(t);
       let moving = false;
       for (const tr of r.tracks.values()) if (tr.prune(t) > 0) moving = true;
       return moving;
     }, finish: settle });
-    owners.set(el, r.job);
+    if (r.willSet) {
+      r.job = job;
+      owners.set(el, job);
+    }
   }
   return r.job || noop;
 }
