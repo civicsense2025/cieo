@@ -103,6 +103,32 @@ final class ToastQueueVisibilityClockTests: XCTestCase {
         XCTAssertTrue(queue.items.isEmpty)
     }
 
+    func testExtremeDurationsAndClockReadingsStayFinite() {
+        let queue = ToastQueueModel(maxCapacity: 12, maxVisible: 12)
+        let huge = queue.enqueue(title: "Huge", duration: 1e300, now: 0)
+        let hugeItem = queue.items.first { $0.id == huge }
+        XCTAssertNotNil(hugeItem)
+        XCTAssertTrue(hugeItem?.duration.isFinite == true)
+        XCTAssertLessThanOrEqual(hugeItem?.duration ?? .infinity, 1_000_000_000)
+        XCTAssertTrue(hugeItem?.deadline?.isFinite == true)
+
+        let infNow = queue.enqueue(title: "Inf", duration: 4, now: .infinity)
+        XCTAssertTrue(queue.items.first { $0.id == infNow }?.deadline?.isFinite == true)
+        let hugeNow = queue.enqueue(title: "HugeNow", duration: 4, now: 1e300)
+        XCTAssertTrue(queue.items.first { $0.id == hugeNow }?.deadline?.isFinite == true)
+
+        let nanNow = queue.enqueue(title: "NaN", duration: 4, now: .nan)
+        let nanDeadline = queue.items.first { $0.id == nanNow }?.deadline
+        XCTAssertNotNil(nanDeadline)
+        XCTAssertTrue(nanDeadline?.isFinite == true)
+        queue.tick(at: (nanDeadline ?? 0) + 0.1)
+        XCTAssertFalse(queue.items.contains { $0.id == nanNow }, "a non-finite clock reading must not freeze a toast forever")
+
+        XCTAssertFalse(queue.dismissIfFlicked(id: huge, translation: 0, velocity: 0, distanceThreshold: -1), "a negative threshold must not dismiss a still drag")
+        XCTAssertTrue(queue.items.contains { $0.id == huge })
+        XCTAssertTrue(queue.dismissIfFlicked(id: huge, translation: 1, velocity: 0, distanceThreshold: -1))
+    }
+
     func testToastPushedOutOfViewFreezesItsTimer() {
         let queue = ToastQueueModel(maxCapacity: 12, maxVisible: 2)
         let low = queue.enqueue(title: "Low", priority: .neutral, duration: 4, now: 0)
