@@ -11,7 +11,7 @@ function stepEnabled(opts, from, delta, loop) {
     const n = opts.length;
     if (n === 0)
         return -1;
-    if (from < 0)
+    if (!Number.isInteger(from) || from < 0)
         return delta > 0 ? firstEnabledIndex(opts) : lastEnabledIndex(opts);
     for (let step = 1; step <= n; step += 1) {
         const raw = from + delta * step;
@@ -24,11 +24,12 @@ function stepEnabled(opts, from, delta, loop) {
     return from;
 }
 function matchTypeahead(opts, ch, current, prevBuf, prevMs, nowMs, timeoutMs) {
+    const cur = Number.isInteger(current) ? current : -1;
     const fresh = nowMs - prevMs > timeoutMs;
     const buf = (fresh ? '' : prevBuf) + ch.toLowerCase();
     const repeat = buf.length > 1 && buf.split('').every((c) => c === buf[0]);
     const query = repeat ? buf[0] : buf;
-    const start = fresh || repeat ? current + 1 : Math.max(0, current);
+    const start = fresh || repeat ? cur + 1 : Math.max(0, cur);
     const n = opts.length;
     for (let i = 0; i < n; i += 1) {
         const idx = (start + i) % n;
@@ -37,7 +38,7 @@ function matchTypeahead(opts, ch, current, prevBuf, prevMs, nowMs, timeoutMs) {
             return { index: idx, buffer: buf };
         }
     }
-    return { index: current, buffer: buf };
+    return { index: cur, buffer: buf };
 }
 export function createInitialListboxMenuState(options = {}) {
     const opts = [...(options.options ?? [])];
@@ -81,7 +82,7 @@ export function reduceListboxMenu(state, event, loop = false, timeoutMs = 500) {
                 : reduceListboxMenu(state, { type: 'OPEN', anchorRect: event.anchorRect }, loop, timeoutMs);
         }
         case 'HIGHLIGHT': {
-            if (event.index < -1 || event.index >= opts.length)
+            if (!Number.isInteger(event.index) || event.index < -1 || event.index >= opts.length)
                 return unchanged(state, event);
             if (event.index >= 0 && opts[event.index].disabled)
                 return unchanged(state, event);
@@ -107,7 +108,11 @@ export function reduceListboxMenu(state, event, loop = false, timeoutMs = 500) {
         case 'SET_OPTIONS': {
             const options = [...event.options];
             const stillThere = state.selectedId !== null && options.some((o) => o.id === state.selectedId);
-            const activeIndex = !state.open ? -1 : state.activeIndex >= 0 && state.activeIndex < options.length && !options[state.activeIndex].disabled ? state.activeIndex : firstEnabledIndex(options);
+            const activeIndex = !state.open
+                ? -1
+                : Number.isInteger(state.activeIndex) && state.activeIndex >= 0 && state.activeIndex < options.length && !options[state.activeIndex].disabled
+                    ? state.activeIndex
+                    : firstEnabledIndex(options);
             return { prev: state, next: { ...state, options, activeIndex, selectedId: stillThere ? state.selectedId : null }, event, changed: true, direction: 0 };
         }
         case 'KEY_DOWN': {

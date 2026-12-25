@@ -11,6 +11,7 @@ import {
   createSheetDetentsMachine,
   createSelectionMachine,
   createListboxMenuMachine,
+  reduceListboxMenu,
   createReorderMachine,
   createFieldValidationMachine,
   createToastQueueMachine,
@@ -314,6 +315,30 @@ test('5. listboxMenu: ArrowDown/Up, Home, End, Enter, Escape, and typeahead skip
   const esc = m.send({ type: 'KEY_DOWN', key: 'Escape', timeMs: 2010 });
   assert.equal(esc.next.open, false);
   assert.equal(esc.next.selectedId, 'prefs');
+});
+
+test('5b. listboxMenu ignores non-integer highlights and survives a fractional active index', () => {
+  const options = [{ id: 'a', label: 'Apple' }, { id: 'b', label: 'Banana' }, { id: 'c', label: 'Cherry' }];
+  const m = createListboxMenuMachine({ options });
+  m.send({ type: 'OPEN' });
+  const before = m.getSnapshot();
+  for (const index of [1.5, NaN, Infinity]) {
+    const env = m.send({ type: 'HIGHLIGHT', index });
+    assert.equal(env.changed, false, `HIGHLIGHT ${index}`);
+    assert.deepEqual(m.getSnapshot(), before);
+  }
+  const down = m.send({ type: 'KEY_DOWN', key: 'ArrowDown', timeMs: 10 });
+  assert.equal(down.next.activeIndex, 1);
+  const typeahead = m.send({ type: 'KEY_DOWN', key: 'c', timeMs: 20 });
+  assert.equal(typeahead.next.activeIndex, 2);
+
+  const bad = { ...m.getSnapshot(), activeIndex: 1.5 };
+  const shrunk = reduceListboxMenu(bad, { type: 'SET_OPTIONS', options: [{ id: 'a', label: 'Apple' }] });
+  assert.equal(shrunk.next.activeIndex, 0);
+  const stepped = reduceListboxMenu(bad, { type: 'KEY_DOWN', key: 'ArrowDown', timeMs: 30 });
+  assert.equal(stepped.next.activeIndex, 0);
+  const typed = reduceListboxMenu({ ...bad, typeaheadBuffer: '', lastTypeaheadMs: -Infinity }, { type: 'KEY_DOWN', key: 'b', timeMs: 40 });
+  assert.equal(typed.next.activeIndex, 1);
 });
 
 test('6. reorder: active dragged ID, target index, displacement signs, haptics, and announcements', () => {
