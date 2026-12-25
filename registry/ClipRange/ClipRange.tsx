@@ -48,6 +48,18 @@ export function formatClipTime(seconds: number): string {
   return `${m}:${String(s).padStart(2, '0')}.${t}`;
 }
 
+const clean = (value: number) => (Number.isFinite(value) ? Number(value.toPrecision(12)) : value);
+
+/* Snaps to the step grid anchored at base, staying inside [lo, hi]. */
+function snapToStep(value: number, base: number, step: number, lo: number, hi: number): number {
+  const snapped = clean(base + Math.round((value - base) / step + 1e-9) * step);
+  if (snapped > hi) {
+    const down = clean(base + Math.floor((hi - base) / step + 1e-9) * step);
+    return Math.min(hi, Math.max(lo, down));
+  }
+  return Math.min(hi, Math.max(lo, snapped));
+}
+
 export function ClipRange({ className, slotProps, label, startLabel, lengthLabel, min = 0, max, step = 0.1, unit, start, length, disabled, onStartChange, onLengthChange, formatValue = formatClipTime, children }: ClipRangeProps) {
   const uid = useId();
   const startId = `${uid}-start`;
@@ -58,20 +70,22 @@ export function ClipRange({ className, slotProps, label, startLabel, lengthLabel
   const safeStep = Number.isFinite(step) && step > 0 ? step : 0.1;
   const safeStart = Number.isFinite(start) ? start : safeMin;
   const safeLength = Number.isFinite(length) ? Math.max(0, length) : 0;
-  const clampedStart = Math.min(safeMax, Math.max(safeMin, safeStart));
-  const lengthCeiling = Math.max(0, safeMax - clampedStart);
-  const lengthFloor = Math.min(safeStep, lengthCeiling);
-  const clampedLength = Math.min(safeLength, lengthCeiling);
-  const end = clampedStart + clampedLength;
+  const clampedStart = snapToStep(safeStart, safeMin, safeStep, safeMin, safeMax);
+  const lengthCeiling = clean(Math.max(0, safeMax - clampedStart));
+  /* Zero-length clips are allowed only at the endpoint (start === max); otherwise the minimum is one step or the remaining ceiling. */
+  const lengthFloor = clean(Math.min(safeStep, lengthCeiling));
+  const lengthMax = clean(lengthFloor + Math.floor((lengthCeiling - lengthFloor) / safeStep + 1e-9) * safeStep);
+  const clampedLength = snapToStep(safeLength, lengthFloor, safeStep, lengthFloor, lengthMax);
+  const end = clean(clampedStart + clampedLength);
   return (
     <div role="group" aria-label={label} className="cieo cieo-clip-range" {...customizePart(slotProps?.root, "cieo cieo-clip-range", undefined, className)}>
       <div className="cieo-clip-range-row" {...customizePart(slotProps?.start, "cieo-clip-range-row", undefined)}>
         <label htmlFor={startId}>{startLabel}</label>
-        <input id={startId} type="range" min={safeMin} max={safeMax} step={safeStep} value={clampedStart} disabled={disabled} onChange={(e) => onStartChange?.(Math.min(safeMax, Math.max(safeMin, Number(e.target.value))))} />
+        <input id={startId} type="range" min={safeMin} max={safeMax} step={safeStep} value={clampedStart} disabled={disabled} onChange={(e) => { const next = Number(e.target.value); if (Number.isFinite(next)) onStartChange?.(snapToStep(next, safeMin, safeStep, safeMin, safeMax)); }} />
       </div>
       <div className="cieo-clip-range-row" {...customizePart(slotProps?.length, "cieo-clip-range-row", undefined)}>
         <label htmlFor={lengthId}>{lengthLabel}</label>
-        <input id={lengthId} type="range" min={lengthFloor} max={lengthCeiling} step={safeStep} value={clampedLength} disabled={disabled} onChange={(e) => onLengthChange?.(Math.min(lengthCeiling, Math.max(lengthFloor, Number(e.target.value))))} />
+        <input id={lengthId} type="range" min={lengthFloor} max={lengthMax} step={safeStep} value={clampedLength} disabled={disabled} onChange={(e) => { const next = Number(e.target.value); if (Number.isFinite(next)) onLengthChange?.(snapToStep(next, lengthFloor, safeStep, lengthFloor, lengthMax)); }} />
       </div>
       <output htmlFor={`${startId} ${lengthId}`} id={valueId} className="cieo-clip-range-value" {...customizePart(slotProps?.value, "cieo-clip-range-value", undefined)}>
         {formatValue(clampedStart)} – {formatValue(end)}{unit ? ` ${unit}` : ''}
