@@ -2,6 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createElement as h } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { AuthOtpInput } from '../dist/primitives/AuthOtpInput/AuthOtpInput.js';
 
 test('AuthOtpInput splits digits, normalizes paste, and fires onComplete', () => {
   const src = readFileSync('src/primitives/AuthOtpInput/AuthOtpInput.tsx', 'utf8');
@@ -21,6 +24,19 @@ test('AuthOtpInput manifest documents length default 6', () => {
 test('AuthOtpInput distributes multi-character entry across boxes', () => {
   const src = readFileSync('src/primitives/AuthOtpInput/AuthOtpInput.tsx', 'utf8');
   assert.match(src, /onPasteText\(raw,\s*i\)/);
+});
+
+test('AuthOtpInput normalizes an invalid length instead of looping or allocating unbounded boxes', () => {
+  for (const [length, boxes] of [[Number.NaN, 6], [Number.POSITIVE_INFINITY, 6], [2.5, 2], [-1, 1], [0, 1], [1e9, 12]]) {
+    const html = renderToStaticMarkup(h(AuthOtpInput, { id: 'otp', length }));
+    assert.equal((html.match(/class="cieo-auth-otp-box"/g) || []).length, boxes, String(length));
+  }
+});
+
+test('AuthOtpInput fires onComplete only when the code becomes complete', () => {
+  const src = readFileSync('src/primitives/AuthOtpInput/AuthOtpInput.tsx', 'utf8');
+  assert.match(src, /const wasComplete = digits\.every\(d => d !== ''\)/);
+  assert.match(src, /if \(!wasComplete && next\.every\(d => d !== ''\)\) onComplete\?\.\(code\)/);
 });
 
 test('AuthOtpInput CSS keeps 44px boxes with a visible focus outline', () => {

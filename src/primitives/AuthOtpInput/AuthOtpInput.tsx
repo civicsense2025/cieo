@@ -23,21 +23,23 @@ export interface AuthOtpInputProps {
 }
 
 export function AuthOtpInput({ className, slotProps, id, length = 6, label = 'Verification code', error, disabled, style, onComplete, onChange }: AuthOtpInputProps) {
-  const [digits, setDigits] = useState<string[]>(() => Array.from({ length }, () => ''));
-  if (digits.length !== length) setDigits(Array.from({ length }, (_, i) => digits[i] ?? ''));
+  const count = Number.isFinite(length) ? Math.min(12, Math.max(1, Math.trunc(length))) : 6;
+  const [digits, setDigits] = useState<string[]>(() => Array.from({ length: count }, () => ''));
+  if (digits.length !== count) setDigits(Array.from({ length: count }, (_, i) => digits[i] ?? ''));
   const boxes = useRef<Array<HTMLInputElement | null>>([]);
   const describedBy = error ? `${id}-error` : undefined;
 
   const commit = (next: string[]) => {
+    const wasComplete = digits.every(d => d !== '');
     setDigits(next);
     const code = next.join('');
     onChange?.(code);
-    if (next.every(d => d !== '')) onComplete?.(code);
+    if (!wasComplete && next.every(d => d !== '')) onComplete?.(code);
   };
-  const focusBox = (i: number) => boxes.current[Math.max(0, Math.min(length - 1, i))]?.focus();
+  const focusBox = (i: number) => boxes.current[Math.max(0, Math.min(count - 1, i))]?.focus();
 
   const onPasteText = (text: string, start: number) => {
-    const clean = text.replace(/\D/g, '').slice(0, length - start);
+    const clean = text.replace(/\D/g, '').slice(0, count - start);
     if (!clean) return;
     const next = [...digits];
     for (let k = 0; k < clean.length; k += 1) next[start + k] = clean[k];
@@ -61,7 +63,7 @@ export function AuthOtpInput({ className, slotProps, id, length = 6, label = 'Ve
             maxLength={1}
             value={d}
             disabled={disabled}
-            aria-label={`Digit ${i + 1} of ${length}`}
+            aria-label={`Digit ${i + 1} of ${count}`}
             aria-invalid={error ? 'true' : undefined}
             aria-describedby={describedBy}
             onChange={e => {
