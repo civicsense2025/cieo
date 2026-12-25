@@ -6,12 +6,14 @@ import { ARRIVE, S, Track, allowed, config, now, run } from '../../core/spring.j
 import { enter } from '../../dom/index.js';
 import { useSharedAxis } from '../../react/index.js';
 import { customizePart } from '../customization.js';
+import { styleLease } from '../style-lease.js';
 const useIso = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 const cfgOf = (p) => (typeof p === 'string' ? (Object.hasOwn(S, p) ? S[p] : S.base) : p);
 export function MotionFrame({ className, slotProps, contentKey = 'default', direction = 0, axis = 'x', distance = 16, preset = 'soft', motion = true, disabled = false, children, }) {
     const isDisabled = disabled || motion === false;
     const frameRef = useRef(null);
     const measureRef = useRef(null);
+    const leaseRef = useRef(null);
     const trackRef = useRef(null);
     const cancelRef = useRef(null);
     const readyRef = useRef(false);
@@ -48,6 +50,11 @@ export function MotionFrame({ className, slotProps, contentKey = 'default', dire
         const inner = measureRef.current;
         if (!frame || !inner)
             return;
+        const restoreLease = () => {
+            leaseRef.current?.restoreAll();
+            leaseRef.current = null;
+        };
+        const lease = () => (leaseRef.current ?? (leaseRef.current = styleLease(frame)));
         const syncHeight = (target, jump) => {
             if (!Number.isFinite(target) || target < 0)
                 return;
@@ -58,8 +65,7 @@ export function MotionFrame({ className, slotProps, contentKey = 'default', dire
                 cancelRef.current?.();
                 cancelRef.current = null;
                 tr.jump(target);
-                frame.style.height = '';
-                frame.style.overflow = '';
+                restoreLease();
                 return;
             }
             if (Math.abs(tr.target - target) < 0.5 && cancelRef.current)
@@ -67,25 +73,24 @@ export function MotionFrame({ className, slotProps, contentKey = 'default', dire
             const current = tr.at(now());
             if (Math.abs(current - target) < 0.5) {
                 tr.jump(target);
-                frame.style.height = '';
-                frame.style.overflow = '';
+                restoreLease();
                 return;
             }
-            frame.style.height = `${current.toFixed(2)}px`;
-            frame.style.overflow = 'clip';
+            const l = lease();
+            l.write('height', `${current.toFixed(2)}px`);
+            l.write('overflow', 'clip');
             tr.set(target, config('feedback', cfgOf(presetRef.current)));
             if (!cancelRef.current) {
                 cancelRef.current = run({
                     kind: 'feedback',
                     step: (t) => {
-                        frame.style.height = `${Math.max(0, tr.at(t)).toFixed(2)}px`;
+                        leaseRef.current?.write('height', `${Math.max(0, tr.at(t)).toFixed(2)}px`);
                         return tr.prune(t) > 0;
                     },
                     finish: () => {
                         cancelRef.current = null;
                         tr.jump(tr.target);
-                        frame.style.height = '';
-                        frame.style.overflow = '';
+                        restoreLease();
                     },
                 });
             }
@@ -102,6 +107,7 @@ export function MotionFrame({ className, slotProps, contentKey = 'default', dire
             observer.disconnect();
             cancelRef.current?.();
             cancelRef.current = null;
+            restoreLease();
         };
     }, [isDisabled]);
     return (_jsx("div", { ref: frameRef, "data-direction": direction, "data-content-key": String(contentKey), "data-motion": isDisabled ? 'off' : 'on', className: "cieo cieo-motion-frame", ...customizePart(slotProps?.root, 'cieo cieo-motion-frame', undefined, className), children: _jsx("div", { ref: measureRef, className: "cieo-motion-frame-content", ...customizePart(slotProps?.content, 'cieo-motion-frame-content'), children: _jsx("div", { ref: axisRef, children: children }, String(contentKey)) }) }));

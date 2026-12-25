@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 const PACKAGE_AREAS = { react: 'cieo/react', dom: 'cieo/dom', live: 'cieo/live', state: 'cieo/state', controls: 'cieo/controls', design: 'cieo/design', agent: 'cieo/agent', 'data-grid': 'cieo/data-grid', core: 'cieo' };
 // Modules with their own package subpath, checked before the area they live in. Mirrored in cli/lib/rewrite.mjs.
 const PACKAGE_FILES = { 'agent/icons.js': 'cieo/agent-icons', 'state/react.js': 'cieo/state/react' };
-const ROOT_SHARED = { './parts.js': 'parts.ts', './customization.js': 'customization.ts' };
+const ROOT_SHARED = { './parts.js': 'parts.ts', './customization.js': 'customization.ts', './style-lease.js': 'style-lease.ts' };
 const COMPANION_FILES = {
   'auth-shared.js': 'auth-shared.tsx',
   'AudioPlayer/audioPlayerState.js': 'AudioPlayer/audioPlayerState.ts',
@@ -44,6 +44,7 @@ export function classifyImport(spec, fromFile = '') {
     if (rest === 'customization.js') return { kind: 'shared', file: 'customization.ts' };
     if (rest === 'parts.js') return { kind: 'shared', file: 'parts.ts' };
     if (rest === 'motion.js') return { kind: 'shared', file: 'motion.ts' };
+    if (rest === 'style-lease.js') return { kind: 'shared', file: 'style-lease.ts' };
     if (COMPANION_FILES[rest]) return { kind: 'shared', file: COMPANION_FILES[rest] };
     const [first] = rest.split('/');
     if (/^[A-Z]/.test(first) && rest === `${first}/${first}.js`) return { kind: 'sibling', dir: first };

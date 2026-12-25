@@ -6,6 +6,7 @@ import { enter, type Cancel } from '../../dom/index.js';
 import { useSharedAxis } from '../../react/index.js';
 import type { PrimitivePartProps } from '../parts.js';
 import { customizePart } from '../customization.js';
+import { styleLease, type StyleLease } from '../style-lease.js';
 
 const useIso = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 const cfgOf = (p: Preset | SpringConfig): SpringConfig => (typeof p === 'string' ? (Object.hasOwn(S, p) ? S[p] : S.base) : p);
@@ -45,6 +46,7 @@ export function MotionFrame({
   const isDisabled = disabled || motion === false;
   const frameRef = useRef<HTMLDivElement>(null);
   const measureRef = useRef<HTMLDivElement>(null);
+  const leaseRef = useRef<StyleLease | null>(null);
   const trackRef = useRef<Track | null>(null);
   const cancelRef = useRef<Cancel | null>(null);
   const readyRef = useRef(false);
@@ -81,6 +83,11 @@ export function MotionFrame({
     const frame = frameRef.current;
     const inner = measureRef.current;
     if (!frame || !inner) return;
+    const restoreLease = () => {
+      leaseRef.current?.restoreAll();
+      leaseRef.current = null;
+    };
+    const lease = () => (leaseRef.current ??= styleLease(frame));
 
     const syncHeight = (target: number, jump: boolean) => {
       if (!Number.isFinite(target) || target < 0) return;
@@ -90,33 +97,31 @@ export function MotionFrame({
         cancelRef.current?.();
         cancelRef.current = null;
         tr.jump(target);
-        frame.style.height = '';
-        frame.style.overflow = '';
+        restoreLease();
         return;
       }
       if (Math.abs(tr.target - target) < 0.5 && cancelRef.current) return;
       const current = tr.at(now());
       if (Math.abs(current - target) < 0.5) {
         tr.jump(target);
-        frame.style.height = '';
-        frame.style.overflow = '';
+        restoreLease();
         return;
       }
-      frame.style.height = `${current.toFixed(2)}px`;
-      frame.style.overflow = 'clip';
+      const l = lease();
+      l.write('height', `${current.toFixed(2)}px`);
+      l.write('overflow', 'clip');
       tr.set(target, config('feedback', cfgOf(presetRef.current)));
       if (!cancelRef.current) {
         cancelRef.current = run({
           kind: 'feedback',
           step: (t) => {
-            frame.style.height = `${Math.max(0, tr.at(t)).toFixed(2)}px`;
+            leaseRef.current?.write('height', `${Math.max(0, tr.at(t)).toFixed(2)}px`);
             return tr.prune(t) > 0;
           },
           finish: () => {
             cancelRef.current = null;
             tr.jump(tr.target);
-            frame.style.height = '';
-            frame.style.overflow = '';
+            restoreLease();
           },
         });
       }
@@ -134,6 +139,7 @@ export function MotionFrame({
       observer.disconnect();
       cancelRef.current?.();
       cancelRef.current = null;
+      restoreLease();
     };
   }, [isDisabled]);
 

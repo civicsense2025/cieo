@@ -45,7 +45,7 @@ function classifyRelative(spec, fromFile) {
   if (spec.startsWith('./')) {
     if (COMPANION_FILES[`${fromFile}|${spec}`]) return { kind: 'shared' };
     // A shared module at the primitives root reaches its root neighbours with ./ .
-    if (!fromFile.includes('/') && ['./parts.js', './customization.js'].includes(spec)) return { kind: 'shared' };
+    if (!fromFile.includes('/') && ['./parts.js', './customization.js', './style-lease.js'].includes(spec)) return { kind: 'shared' };
     throw unclassifiedImport(spec, fromFile);
   }
   // Root-level shared modules sit one directory above component files, so their depth counts one more.
@@ -55,6 +55,7 @@ function classifyRelative(spec, fromFile) {
     if (rest === 'customization.js') return { kind: 'shared' };
     if (rest === 'parts.js') return { kind: 'shared' };
     if (rest === 'motion.js') return { kind: 'shared' };
+    if (rest === 'style-lease.js') return { kind: 'shared' };
     if (['auth-shared.js', 'VoiceRecorder/recorderVisual.js'].includes(rest)) return { kind: 'shared' };
     const [first] = rest.split('/');
     if (/^[A-Z]/.test(first) && rest === `${first}/${first}.js`) return { kind: 'sibling' };

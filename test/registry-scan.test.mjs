@@ -17,6 +17,7 @@ test('classifies each territory', () => {
   assert.deepEqual(classifyImport('react'), { kind: 'peer' });
   assert.deepEqual(classifyImport('react/jsx-runtime'), { kind: 'peer' });
   assert.deepEqual(classifyImport('../motion.js'), { kind: 'shared', file: 'motion.ts' });
+  assert.deepEqual(classifyImport('../style-lease.js'), { kind: 'shared', file: 'style-lease.ts' });
   assert.deepEqual(classifyImport('../Overlay/Overlay.js'), { kind: 'sibling', dir: 'Overlay' });
   assert.deepEqual(classifyImport('../auth-shared.js', 'AuthAccountCard/AuthAccountCard.tsx'), { kind: 'shared', file: 'auth-shared.tsx' });
   assert.deepEqual(classifyImport('./parts.js', 'auth-shared.tsx'), { kind: 'shared', file: 'parts.ts' });
@@ -42,6 +43,8 @@ test('scans the real tree and finds the known edges', () => {
   assert.deepEqual(scan.Dialog.registryDependencies, ['Overlay']);
   assert.ok(scan.Dialog.packageImports.includes('cieo/react'));
   assert.ok(scan.Dialog.sharedFiles.includes('motion.ts'));
+  assert.ok(scan.MotionFrame.sharedFiles.includes('style-lease.ts'));
+  assert.ok(scan.MorphSurface.sharedFiles.includes('style-lease.ts'));
   assert.ok(scan.AuthAccountCard.sharedFiles.includes('auth-shared.tsx'));
   assert.ok(scan.AuthSignInCard.sharedFiles.includes('auth-shared.tsx'));
   assert.deepEqual(scan.AuthAccountCard.registryDependencies, []);

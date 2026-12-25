@@ -6,6 +6,7 @@ import type { Cancel } from '../../dom/index.js';
 import { SpringRect, type RectGeometry } from '../../live/index.js';
 import type { PrimitivePartProps } from '../parts.js';
 import { customizePart } from '../customization.js';
+import { styleLease, type StyleLease } from '../style-lease.js';
 
 const useIso = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 const cfgOf = (p: Preset | SpringConfig): SpringConfig => (typeof p === 'string' ? (Object.hasOwn(S, p) ? S[p] : S.base) : p);
@@ -64,16 +65,31 @@ export function MorphSurface({
   const ref = useRef<HTMLDivElement>(null);
   const springRef = useRef<SpringRect | null>(null);
   const cancelRef = useRef<Cancel | null>(null);
+  const leaseRef = useRef<StyleLease | null>(null);
+  const unmountingRef = useRef(false);
+
+  useIso(() => () => { unmountingRef.current = true; }, []);
 
   useIso(() => {
     const el = ref.current;
     if (!el) return;
+    const lease = styleLease(el);
+    leaseRef.current = lease;
+    const restoreLease = () => {
+      lease.restoreAll();
+      if (leaseRef.current === lease) leaseRef.current = null;
+    };
+    const cleanup = () => {
+      if (ref.current && unmountingRef.current) rememberGeometry(layoutId, readGeometry(ref.current));
+      cancelRef.current?.();
+      cancelRef.current = null;
+      restoreLease();
+    };
 
     cancelRef.current?.();
     cancelRef.current = null;
-    el.style.transform = '';
-    el.style.transformOrigin = '';
-    el.style.borderRadius = '';
+    lease.write('transform', '');
+    lease.write('transform-origin', '');
 
     const next = readGeometry(el);
     const prev = anchorRect ?? geometryRegistry.get(layoutId);
@@ -81,9 +97,8 @@ export function MorphSurface({
 
     if (!prev || isDisabled || !allowed('feedback', el) || next.width <= 0 || next.height <= 0) {
       springRef.current = null;
-      return () => {
-        if (ref.current) rememberGeometry(layoutId, readGeometry(ref.current));
-      };
+      restoreLease();
+      return cleanup;
     }
 
     const dx = prev.x - next.x;
@@ -91,9 +106,8 @@ export function MorphSurface({
     const dw = Math.abs(prev.width - next.width);
     const dh = Math.abs(prev.height - next.height);
     if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && dw < 0.5 && dh < 0.5) {
-      return () => {
-        if (ref.current) rememberGeometry(layoutId, readGeometry(ref.current));
-      };
+      restoreLease();
+      return cleanup;
     }
 
     const t0 = now();
@@ -114,10 +128,10 @@ export function MorphSurface({
       const sy = next.height > 0 ? Math.max(0.01, s.height / next.height) : 1;
       const tx = s.x - next.x;
       const ty = s.y - next.y;
-      el.style.transformOrigin = '0 0';
-      el.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
+      lease.write('transform-origin', '0 0');
+      lease.write('transform', `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`);
       if (s.radius > 0) {
-        el.style.borderRadius = `${(s.radius / sx).toFixed(2)}px / ${(s.radius / sy).toFixed(2)}px`;
+        lease.write('border-radius', `${(s.radius / sx).toFixed(2)}px / ${(s.radius / sy).toFixed(2)}px`);
       }
       return s.moving;
     };
@@ -129,17 +143,11 @@ export function MorphSurface({
       finish: () => {
         cancelRef.current = null;
         springRef.current = null;
-        el.style.transform = '';
-        el.style.transformOrigin = '';
-        el.style.borderRadius = '';
+        restoreLease();
       },
     });
 
-    return () => {
-      if (ref.current) rememberGeometry(layoutId, readGeometry(ref.current));
-      cancelRef.current?.();
-      cancelRef.current = null;
-    };
+    return cleanup;
   }, [layoutId, stateKey, isDisabled]);
 
   return (
