@@ -98,6 +98,51 @@ export function swap(host, next, opts = {}) {
     });
 }
 const IDENTITY = { x: 0, y: 0, scale: 1, opacity: 1 };
+/* Per-lease style ownership: writes are owned until the host changes the property; restore only touches properties the lease still owns. */
+function styleLease(el) {
+    const s = st(el);
+    const props = new Map();
+    const read = (p) => ({ value: s.getPropertyValue(p), priority: s.getPropertyPriority(p) });
+    const write = (p, value) => {
+        let rec = props.get(p);
+        const cur = read(p);
+        if (!rec) {
+            rec = { saved: cur.value, savedPriority: cur.priority, written: cur.value, writtenPriority: cur.priority, owned: true };
+            props.set(p, rec);
+        }
+        else if (rec.owned && (cur.value !== rec.written || cur.priority !== rec.writtenPriority)) {
+            rec.owned = false;
+        }
+        if (!rec.owned)
+            return false;
+        if (value === '')
+            s.removeProperty(p);
+        else
+            s.setProperty(p, value);
+        rec.written = s.getPropertyValue(p);
+        rec.writtenPriority = s.getPropertyPriority(p);
+        return true;
+    };
+    const restore = (p) => {
+        const rec = props.get(p);
+        if (!rec || !rec.owned)
+            return;
+        const cur = read(p);
+        if (cur.value === rec.written && cur.priority === rec.writtenPriority) {
+            if (rec.saved === '')
+                s.removeProperty(p);
+            else
+                s.setProperty(p, rec.saved, rec.savedPriority);
+        }
+        rec.owned = false;
+    };
+    const release = (p) => {
+        const rec = props.get(p);
+        if (rec)
+            rec.owned = false;
+    };
+    return { write, restore, release };
+}
 const tracked = new WeakMap();
 export function track(el, prop, value, opts = {}) {
     const kind = opts.kind || 'feedback';
@@ -108,11 +153,9 @@ export function track(el, prop, value, opts = {}) {
         throw new RangeError('track requires a finite value');
     let rec = tracked.get(el);
     if (!rec) {
-        const s = st(el);
         rec = {
             tracks: new Map(), job: null, fresh: true, lx: 0, ly: 0, ls: 1, lo: 1, ltClear: true, loClear: true, lc: new Map(),
-            transform: s.getPropertyValue('transform'), transformPriority: s.getPropertyPriority('transform'),
-            willChange: '', willChangePriority: '', willSet: false,
+            transformLease: null, jobLease: null, willSet: false,
         };
         tracked.set(el, rec);
     }
@@ -133,13 +176,13 @@ export function track(el, prop, value, opts = {}) {
             const tClear = !(x || y || s !== 1);
             if (first || tClear !== r.ltClear || Math.abs(x - r.lx) >= 0.01 || Math.abs(y - r.ly) >= 0.01 || Math.abs(s - r.ls) >= 0.0005) {
                 if (tClear) {
-                    if (r.transform)
-                        st(el).setProperty('transform', r.transform, r.transformPriority);
-                    else
-                        st(el).removeProperty('transform');
+                    r.transformLease?.restore('transform');
+                    r.transformLease = null;
                 }
                 else {
-                    st(el).transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) scale(${s.toFixed(4)})`;
+                    if (!r.transformLease)
+                        r.transformLease = styleLease(el);
+                    r.transformLease.write('transform', `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) scale(${s.toFixed(4)})`);
                 }
                 r.lx = x;
                 r.ly = y;
@@ -150,7 +193,9 @@ export function track(el, prop, value, opts = {}) {
         if (to !== undefined) {
             const oClear = o === 1;
             if (first || oClear !== r.loClear || Math.abs(o - r.lo) >= 0.0005) {
-                st(el).opacity = oClear ? '' : clamp(o).toFixed(3);
+                if (!r.jobLease)
+                    r.jobLease = styleLease(el);
+                r.jobLease.write('opacity', oClear ? '' : clamp(o).toFixed(3));
                 r.lo = o;
                 r.loClear = oClear;
             }
@@ -162,7 +207,9 @@ export function track(el, prop, value, opts = {}) {
             const cv = entry[1].at(t);
             const prev = r.lc.get(k);
             if (prev === undefined || Math.abs(cv - prev) >= 0.00005) {
-                st(el).setProperty(k, String(+cv.toFixed(4)));
+                if (!r.jobLease)
+                    r.jobLease = styleLease(el);
+                r.jobLease.write(k, String(+cv.toFixed(4)));
                 r.lc.set(k, cv);
             }
         }
@@ -172,11 +219,15 @@ export function track(el, prop, value, opts = {}) {
         r.tracks.forEach((tr) => tr.jump(tr.target));
         draw(now(), true);
         if (r.willSet) {
-            if (r.willChange)
-                st(el).setProperty('will-change', r.willChange, r.willChangePriority);
-            else
-                st(el).removeProperty('will-change');
+            r.jobLease?.restore('will-change');
             r.willSet = false;
+        }
+        if (r.jobLease) {
+            r.jobLease.release('opacity');
+            for (const k of r.tracks.keys())
+                if (k.startsWith('--'))
+                    r.jobLease.release(k);
+            r.jobLease = null;
         }
         if (r.job && owners.get(el) === r.job)
             owners.delete(el);
@@ -193,11 +244,9 @@ export function track(el, prop, value, opts = {}) {
     r.tracks.get(prop).set(value, config(kind, opts.cfg || S.base));
     if (!r.job) {
         owners.get(el)?.();
-        const s = st(el);
-        r.willChange = s.getPropertyValue('will-change');
-        r.willChangePriority = s.getPropertyPriority('will-change');
-        r.willSet = true;
-        s.willChange = 'transform, opacity';
+        if (!r.jobLease)
+            r.jobLease = styleLease(el);
+        r.willSet = r.jobLease.write('will-change', 'transform, opacity');
         const job = run({ kind, step: (t) => {
                 draw(t);
                 let moving = false;

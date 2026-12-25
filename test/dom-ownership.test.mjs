@@ -61,23 +61,23 @@ test('last legacy job cancellation releases RAF handle zero once', () => {
 });
 
 function trackElement(initial = {}) {
-  const values = new Map(Object.entries(initial));
+  const values = new Map(Object.entries(initial).map(([k, v]) => [k, [v, '']]));
   const style = {
-    getPropertyValue: (key) => values.get(key) ?? '',
-    getPropertyPriority: () => '',
-    setProperty: (key, value) => { if (value === '') values.delete(key); else values.set(key, value); },
+    getPropertyValue: (key) => values.get(key)?.[0] ?? '',
+    getPropertyPriority: (key) => values.get(key)?.[1] ?? '',
+    setProperty: (key, value, priority = '') => { if (value === '') values.delete(key); else values.set(key, [String(value), priority]); },
     removeProperty: (key) => values.delete(key),
-    get transform() { return values.get('transform') ?? ''; },
-    set transform(value) { if (value === '') values.delete('transform'); else values.set('transform', value); },
-    get opacity() { return values.get('opacity') ?? ''; },
-    set opacity(value) { if (value === '') values.delete('opacity'); else values.set('opacity', value); },
-    get willChange() { return values.get('will-change') ?? ''; },
-    set willChange(value) { if (value === '') values.delete('will-change'); else values.set('will-change', value); },
+    get transform() { return style.getPropertyValue('transform'); },
+    set transform(value) { style.setProperty('transform', value); },
+    get opacity() { return style.getPropertyValue('opacity'); },
+    set opacity(value) { style.setProperty('opacity', value); },
+    get willChange() { return style.getPropertyValue('will-change'); },
+    set willChange(value) { style.setProperty('will-change', value); },
   };
   return {
     style,
     hasAttribute: (name) => (name === 'style' ? values.size > 0 : false),
-    getAttribute: (name) => (name === 'style' ? [...values].map(([k, v]) => `${k}: ${v}`).join('; ') : null),
+    getAttribute: (name) => (name === 'style' ? [...values].map(([k, [v]]) => `${k}: ${v}`).join('; ') : null),
     removeAttribute: (name) => { if (name === 'style') values.clear(); },
     closest: () => null,
   };
@@ -152,4 +152,62 @@ test('track rejects non-finite values and unknown properties without touching st
   assert.throws(() => track(el, 'toString', 1), TypeError);
   assert.equal(el.style.getPropertyValue('opacity'), '0.5');
   assert.equal(el.style.getPropertyValue('will-change'), '');
+});
+
+test('track preserves host style updates made during an animation', () => {
+  withTrackFrames(({ flush }) => {
+    const el = trackElement({ transform: 'rotate(5deg)', 'will-change': 'left', opacity: '0.5' });
+    track(el, 'x', 100);
+    flush(16);
+    el.style.transform = 'scale(2)';
+    el.style.willChange = 'opacity';
+    flush(2000);
+    assert.equal(el.style.getPropertyValue('transform'), 'scale(2)');
+    assert.equal(el.style.getPropertyValue('will-change'), 'opacity');
+    track(el, 'opacity', 0.2);
+    flush(2016);
+    el.style.opacity = '0.9';
+    flush(4000);
+    assert.equal(el.style.getPropertyValue('opacity'), '0.9');
+  });
+});
+
+test('track captures a new host transform for the next lease', () => {
+  withTrackFrames(({ flush }) => {
+    const el = trackElement({ transform: 'rotate(5deg)' });
+    track(el, 'x', 0);
+    flush(16); flush(2000);
+    assert.equal(el.style.getPropertyValue('transform'), 'rotate(5deg)');
+    el.style.transform = 'scale(2)';
+    track(el, 'x', 100);
+    flush(2016); flush(4000);
+    assert.equal(el.style.getPropertyValue('transform'), 'translate(100.00px, 0.00px) scale(1.0000)');
+    track(el, 'x', 0);
+    flush(4016); flush(6000);
+    assert.equal(el.style.getPropertyValue('transform'), 'scale(2)');
+  });
+});
+
+test('track restores host CSS priorities and preserves host updates to custom properties', () => {
+  withTrackFrames(({ flush }) => {
+    const el = trackElement();
+    el.style.setProperty('transform', 'rotate(5deg)', 'important');
+    el.style.setProperty('will-change', 'left', 'important');
+    track(el, 'x', 100);
+    flush(16);
+    assert.equal(el.style.getPropertyValue('will-change'), 'transform, opacity');
+    flush(2000);
+    track(el, 'x', 0);
+    flush(2016); flush(4000);
+    assert.equal(el.style.getPropertyValue('transform'), 'rotate(5deg)');
+    assert.equal(el.style.getPropertyPriority('transform'), 'important');
+    assert.equal(el.style.getPropertyValue('will-change'), 'left');
+    assert.equal(el.style.getPropertyPriority('will-change'), 'important');
+    const custom = trackElement({ '--x': '5' });
+    track(custom, '--x', 100);
+    flush(16);
+    custom.style.setProperty('--x', '42');
+    flush(2000);
+    assert.equal(custom.style.getPropertyValue('--x'), '42');
+  });
 });
