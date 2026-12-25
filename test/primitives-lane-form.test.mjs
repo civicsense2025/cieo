@@ -2,6 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
+import { createElement as h } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { Calendar } from '../dist/primitives/Calendar/Calendar.js';
 
 const COMPONENTS = [
   { name: 'CheckboxInput', id: 'core.checkbox-input', markers: ['Checkbox as CheckboxInput', 'controls/Toggles.js', 'CheckboxInputProps'] },
@@ -53,6 +56,15 @@ for (const c of COMPONENTS) {
     if (m.properties.length > 0) assert.ok(rows >= m.properties.length, `expected >=${m.properties.length} prop rows, got ${rows}`);
   });
 }
+
+test('Calendar clamps an invalid year or month instead of throwing or rendering invalid dates', () => {
+  for (const [year, month, days] of [[Number.NaN, 1, 31], [2026, Number.NaN, 31], [2026, 13, 31], [2026, 0, 31], [2026, 1.5, 31], [1e9, 2, 28]]) {
+    const html = renderToStaticMarkup(h(Calendar, { year, month }));
+    assert.match(html, /aria-label="\d{4}-\d{1,2}"/);
+    assert.doesNotMatch(html, /NaN|Infinity/);
+    assert.equal((html.match(/class="cieo-p-calendar-day"/g) || []).length, days, `${year}-${month}`);
+  }
+});
 
 test('lane form manifest ids are unique', () => {
   const ids = COMPONENTS.map((c) => JSON.parse(readFileSync(`src/primitives/${c.name}/manifest.json`, 'utf8')).id);
