@@ -66,7 +66,7 @@ export const Range = forwardRef<HTMLInputElement, RangeProps>(function Range(pro
         </label>
         {showValue ? (
           <output htmlFor={inputId} className="cieo-range-value" {...customizeControlPart(slotProps?.value, 'cieo-range-value')}>
-            <RangeReadout initial={start} format={formatValue} bind={(api) => (readout.current = api)} />
+            <RangeReadout value={start} format={formatValue} bind={(api) => (readout.current = api)} />
           </output>
         ) : null}
       </div>
@@ -101,8 +101,9 @@ export const Range = forwardRef<HTMLInputElement, RangeProps>(function Range(pro
 });
 
 /* The readout keeps its own state so a drag re-renders only the number, never the whole control. */
-function RangeReadout({ initial, format, bind }: { initial: number; format: (v: number) => string; bind: (api: { set: (v: number) => void }) => void }) {
-  const [v, setV] = useState(initial);
+function RangeReadout({ value, format, bind }: { value: number; format: (v: number) => string; bind: (api: { set: (v: number) => void }) => void }) {
+  const [v, setV] = useState(value);
+  useEffect(() => { setV(value); }, [value]);
   bind({ set: setV });
   return <Digits value={format(v)} />;
 }
