@@ -38,7 +38,7 @@ export const Range = forwardRef(function Range(props, ref) {
     };
     const rootClass = cx('cieo-ctl', 'cieo-range', className);
     const headClass = hideLabel ? 'cieo-vh' : 'cieo-range-head';
-    return (_jsxs("div", { ref: root, className: rootClass, style: initial.current, ...customizeControlPart(slotProps?.root, rootClass, initial.current), children: [_jsxs("div", { className: headClass, ...customizeControlPart(slotProps?.header, headClass), children: [_jsx("label", { htmlFor: inputId, className: "cieo-label", ...customizeControlPart(slotProps?.label, 'cieo-label'), children: label }), showValue ? (_jsx("output", { htmlFor: inputId, className: "cieo-range-value", ...customizeControlPart(slotProps?.value, 'cieo-range-value'), children: _jsx(RangeReadout, { initial: start, format: formatValue, bind: (api) => (readout.current = api) }) })) : null] }), _jsx("input", { ...rest, ref: setRef, id: inputId, type: "range", className: "cieo-range-input", onPointerDown: (e) => {
+    return (_jsxs("div", { ref: root, className: rootClass, style: initial.current, ...customizeControlPart(slotProps?.root, rootClass, initial.current), children: [_jsxs("div", { className: headClass, ...customizeControlPart(slotProps?.header, headClass), children: [_jsx("label", { htmlFor: inputId, className: "cieo-label", ...customizeControlPart(slotProps?.label, 'cieo-label'), children: label }), showValue ? (_jsx("output", { htmlFor: inputId, className: "cieo-range-value", ...customizeControlPart(slotProps?.value, 'cieo-range-value'), children: _jsx(RangeReadout, { value: start, format: formatValue, bind: (api) => (readout.current = api) }) })) : null] }), _jsx("input", { ...rest, ref: setRef, id: inputId, type: "range", className: "cieo-range-input", onPointerDown: (e) => {
                     dragging.current = false;
                     rest.onPointerDown?.(e);
                 }, onPointerMove: (e) => {
@@ -56,8 +56,9 @@ export const Range = forwardRef(function Range(props, ref) {
                 }, ...customizeControlPart(slotProps?.input, 'cieo-range-input', rest.style) })] }));
 });
 /* The readout keeps its own state so a drag re-renders only the number, never the whole control. */
-function RangeReadout({ initial, format, bind }) {
-    const [v, setV] = useState(initial);
+function RangeReadout({ value, format, bind }) {
+    const [v, setV] = useState(value);
+    useEffect(() => { setV(value); }, [value]);
     bind({ set: setV });
     return _jsx(Digits, { value: format(v) });
 }
