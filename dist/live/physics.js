@@ -64,12 +64,17 @@ export function projectToDetent(value, velocity, detents, velocityThreshold = 45
     }
     return sorted[prevDown === -1 ? projIdx : Math.min(projIdx, prevDown)];
 }
-/** Bounded sliding-window pointer velocity estimator (returns px/second; prunes samples older than 100 ms). */
+/** Bounded sliding-window pointer velocity estimator (returns px/second; prunes samples older than windowMs).
+ * windowMs is clamped to [16, 10_000] ms and maxSamples to the integer range [2, 256].
+ * Samples must arrive in non-decreasing time order; a sample earlier than the last retained sample starts a new window. */
 export class PointerVelocityTracker {
     constructor(windowMs = 100, maxSamples = 16) {
         this.samples = [];
-        this.windowMs = Math.max(16, windowMs);
-        this.maxSamples = Math.max(2, maxSamples);
+        if (!Number.isFinite(windowMs) || !Number.isFinite(maxSamples)) {
+            throw new RangeError('PointerVelocityTracker requires finite windowMs and maxSamples');
+        }
+        this.windowMs = Math.min(10000, Math.max(16, windowMs));
+        this.maxSamples = Math.min(256, Math.max(2, Math.floor(maxSamples)));
     }
     addSample(x, y, timeMs) {
         if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(timeMs))

@@ -82,6 +82,43 @@ test('PointerVelocityTracker computes px/s velocity, prunes stale samples on pau
   assert.deepEqual(tracker.velocity(), { x: 0, y: 0 });
 });
 
+test('PointerVelocityTracker rejects non-finite configuration', () => {
+  assert.throws(() => new PointerVelocityTracker(NaN, 4), RangeError);
+  assert.throws(() => new PointerVelocityTracker(100, NaN), RangeError);
+  assert.throws(() => new PointerVelocityTracker(Infinity, 4), RangeError);
+  assert.throws(() => new PointerVelocityTracker(100, Infinity), RangeError);
+});
+
+test('PointerVelocityTracker bounds window and sample count with integer ceilings', () => {
+  const tracker = new PointerVelocityTracker(1e9, 1e9);
+  for (let i = 0; i < 1000; i += 1) tracker.addSample(i, 0, i);
+  assert.equal(tracker.samples.length, 256);
+  assert.ok(tracker.samples[0].t >= 999 - 10_000);
+  const v = tracker.velocity();
+  assert.ok(Math.abs(v.x - 1000) < 1e-6, `expected 1000px/s, got ${v.x}`);
+  const fractional = new PointerVelocityTracker(100, 3.9);
+  for (let i = 0; i < 10; i += 1) fractional.addSample(i * 10, 0, i * 10);
+  assert.equal(fractional.samples.length, 3);
+  assert.ok(Number.isInteger(fractional.maxSamples));
+  const wide = new PointerVelocityTracker(1e9, 16);
+  wide.addSample(0, 0, 0);
+  wide.addSample(0, 0, 5000);
+  wide.addSample(0, 0, 15000);
+  assert.deepEqual(wide.samples.map((s) => s.t), [5000, 15000]);
+});
+
+test('PointerVelocityTracker treats an out-of-order sample as a new window', () => {
+  const tracker = new PointerVelocityTracker();
+  tracker.addSample(0, 0, 0);
+  tracker.addSample(10, 0, 10);
+  assert.ok(Math.abs(tracker.velocity().x - 1000) < 1e-6);
+  tracker.addSample(5, 0, 5);
+  assert.deepEqual(tracker.samples.map((s) => s.t), [5]);
+  assert.deepEqual(tracker.velocity(), { x: 0, y: 0 });
+  tracker.addSample(15, 0, 15);
+  assert.ok(Math.abs(tracker.velocity().x - 1000) < 1e-6);
+});
+
 test('SpringVector2D and SpringRect preserve C1 velocity continuity across mid-flight retargets and release', () => {
   const vec = new SpringVector2D({ x: 0, y: 0 }, 0, { w: 22, zeta: 0.8 });
   vec.retarget({ x: 100, y: -50 }, 0);
