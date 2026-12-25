@@ -53,18 +53,25 @@ export function ClipRange({ className, slotProps, label, startLabel, lengthLabel
   const startId = `${uid}-start`;
   const lengthId = `${uid}-length`;
   const valueId = `${uid}-value`;
-  const clampedStart = Math.min(max, Math.max(min, start));
-  const lengthCeiling = Math.max(step, max - clampedStart);
-  const end = clampedStart + Math.min(length, lengthCeiling);
+  const safeMin = Number.isFinite(min) ? min : 0;
+  const safeMax = Number.isFinite(max) ? Math.max(safeMin, max) : safeMin;
+  const safeStep = Number.isFinite(step) && step > 0 ? step : 0.1;
+  const safeStart = Number.isFinite(start) ? start : safeMin;
+  const safeLength = Number.isFinite(length) ? Math.max(0, length) : 0;
+  const clampedStart = Math.min(safeMax, Math.max(safeMin, safeStart));
+  const lengthCeiling = Math.max(0, safeMax - clampedStart);
+  const lengthFloor = Math.min(safeStep, lengthCeiling);
+  const clampedLength = Math.min(safeLength, lengthCeiling);
+  const end = clampedStart + clampedLength;
   return (
     <div role="group" aria-label={label} className="cieo cieo-clip-range" {...customizePart(slotProps?.root, "cieo cieo-clip-range", undefined, className)}>
       <div className="cieo-clip-range-row" {...customizePart(slotProps?.start, "cieo-clip-range-row", undefined)}>
         <label htmlFor={startId}>{startLabel}</label>
-        <input id={startId} type="range" min={min} max={max} step={step} value={clampedStart} disabled={disabled} onChange={(e) => onStartChange?.(Math.min(max, Math.max(min, Number(e.target.value))))} />
+        <input id={startId} type="range" min={safeMin} max={safeMax} step={safeStep} value={clampedStart} disabled={disabled} onChange={(e) => onStartChange?.(Math.min(safeMax, Math.max(safeMin, Number(e.target.value))))} />
       </div>
       <div className="cieo-clip-range-row" {...customizePart(slotProps?.length, "cieo-clip-range-row", undefined)}>
         <label htmlFor={lengthId}>{lengthLabel}</label>
-        <input id={lengthId} type="range" min={step} max={lengthCeiling} step={step} value={Math.min(length, lengthCeiling)} disabled={disabled} onChange={(e) => onLengthChange?.(Math.min(lengthCeiling, Math.max(step, Number(e.target.value))))} />
+        <input id={lengthId} type="range" min={lengthFloor} max={lengthCeiling} step={safeStep} value={clampedLength} disabled={disabled} onChange={(e) => onLengthChange?.(Math.min(lengthCeiling, Math.max(lengthFloor, Number(e.target.value))))} />
       </div>
       <output htmlFor={`${startId} ${lengthId}`} id={valueId} className="cieo-clip-range-value" {...customizePart(slotProps?.value, "cieo-clip-range-value", undefined)}>
         {formatValue(clampedStart)} – {formatValue(end)}{unit ? ` ${unit}` : ''}
