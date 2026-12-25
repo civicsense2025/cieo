@@ -55,7 +55,8 @@ const CAPTION_JS = `
 })();
 `;
 const before = read('shell.library.before.html').replace('</style>', () => `${CAPTION_CSS}</style>`);
-const html = before + read('runtime.core.js') + blocks.map((f) => read(f)).join('') + read('runtime.library.page.js') + CAPTION_JS + read('shell.after.html');
+const scriptSafe = (source) => source.replace(/<\/script/gi, '<\\/script');
+const html = before + scriptSafe(read('runtime.core.js')) + blocks.map((f) => scriptSafe(read(f))).join('') + scriptSafe(read('runtime.library.page.js')) + scriptSafe(CAPTION_JS) + read('shell.after.html');
 const out = process.argv[2] ?? path.join(root, 'docs/library.html');
 fs.mkdirSync(path.dirname(out), { recursive: true });
 fs.writeFileSync(out, html);
