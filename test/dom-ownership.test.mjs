@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { animate, owners, track } from '../dist/dom/index.js';
 import { active, run, setMotionState } from '../dist/core/spring.js';
 
@@ -210,4 +211,10 @@ test('track restores host CSS priorities and preserves host updates to custom pr
     flush(2000);
     assert.equal(custom.style.getPropertyValue('--x'), '42');
   });
+});
+
+test('track uses the shared style lease utility', () => {
+  const src = readFileSync('src/dom/presence.ts', 'utf8');
+  assert.match(src, /from '\.\.\/primitives\/style-lease\.js'/);
+  assert.doesNotMatch(src, /function styleLease/);
 });

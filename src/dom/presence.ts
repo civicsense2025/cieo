@@ -1,6 +1,7 @@
 /* Presence (enter/exit), content swap, and persistent property tracking on DOM elements. */
 import { EXIT, S, Track, allowed, clamp, config, now, prog, run, type MotionKind, type SpringConfig } from '../core/spring.js';
-import { animate, gapFor, list, noop, owners, paint, paintFrom, st, type Cancel, type From, type Targets } from './paint.js';
+import { animate, gapFor, list, noop, owners, paint, paintFrom, type Cancel, type From, type Targets } from './paint.js';
+import { styleLease } from '../primitives/style-lease.js';
 
 export interface PresenceOptions {
   kind?: MotionKind;
@@ -119,42 +120,6 @@ export function swap(host: Element, next: string | Node, opts: SwapOptions = {})
 }
 
 const IDENTITY: Record<string, number> = { x: 0, y: 0, scale: 1, opacity: 1 };
-type OwnedStyle = { saved: string; savedPriority: string; written: string; writtenPriority: string; owned: boolean };
-/* Per-lease style ownership: writes are owned until the host changes the property; restore only touches properties the lease still owns. */
-function styleLease(el: Element) {
-  const s = st(el);
-  const props = new Map<string, OwnedStyle>();
-  const read = (p: string) => ({ value: s.getPropertyValue(p), priority: s.getPropertyPriority(p) });
-  const write = (p: string, value: string): boolean => {
-    let rec = props.get(p);
-    const cur = read(p);
-    if (!rec) {
-      rec = { saved: cur.value, savedPriority: cur.priority, written: cur.value, writtenPriority: cur.priority, owned: true };
-      props.set(p, rec);
-    } else if (rec.owned && (cur.value !== rec.written || cur.priority !== rec.writtenPriority)) {
-      rec.owned = false;
-    }
-    if (!rec.owned) return false;
-    if (value === '') s.removeProperty(p); else s.setProperty(p, value);
-    rec.written = s.getPropertyValue(p);
-    rec.writtenPriority = s.getPropertyPriority(p);
-    return true;
-  };
-  const restore = (p: string): void => {
-    const rec = props.get(p);
-    if (!rec || !rec.owned) return;
-    const cur = read(p);
-    if (cur.value === rec.written && cur.priority === rec.writtenPriority) {
-      if (rec.saved === '') s.removeProperty(p); else s.setProperty(p, rec.saved, rec.savedPriority);
-    }
-    rec.owned = false;
-  };
-  const release = (p: string): void => {
-    const rec = props.get(p);
-    if (rec) rec.owned = false;
-  };
-  return { write, restore, release };
-}
 
 interface TrackedRec {
   tracks: Map<string, Track>;
