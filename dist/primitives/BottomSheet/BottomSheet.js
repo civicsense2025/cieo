@@ -30,7 +30,8 @@ export function BottomSheet({ label, open: openProp, defaultOpen = false, onOpen
         }
         : undefined;
     const { strings } = useCieoI18n();
-    const sortedDetents = detents && detents.length > 0 ? [...new Set(detents)].sort((a, b) => a - b) : null;
+    const cleanDetents = detents ? [...new Set(detents.filter((d) => Number.isFinite(d)).map((d) => Math.min(1, Math.max(0, d))))].sort((a, b) => a - b) : [];
+    const sortedDetents = cleanDetents.length > 0 ? cleanDetents : null;
     const positiveDetents = sortedDetents ? sortedDetents.filter((d) => d > 0) : [];
     const fallbackDetent = sortedDetents
         ? defaultDetent ?? (sortedDetents.length > 1 && sortedDetents[0] === 0 ? sortedDetents[1] : sortedDetents[sortedDetents.length - 1])
@@ -67,7 +68,7 @@ export function BottomSheet({ label, open: openProp, defaultOpen = false, onOpen
         el.style.transform = Math.abs(yPx) < 0.5 ? '' : `translateY(${yPx.toFixed(2)}px)`;
     };
     const onPointerDown = (e) => {
-        if (!dragToDismiss || e.button !== 0)
+        if (!dragToDismiss || e.button !== 0 || !Number.isFinite(e.clientX) || !Number.isFinite(e.clientY))
             return;
         cancelDragSpringRef.current?.();
         cancelDragSpringRef.current = null;
@@ -78,10 +79,12 @@ export function BottomSheet({ label, open: openProp, defaultOpen = false, onOpen
     };
     const onPointerMove = (e) => {
         const d = dragSessionRef.current;
-        if (!d || d.id !== e.pointerId)
+        if (!d || d.id !== e.pointerId || !Number.isFinite(e.clientX) || !Number.isFinite(e.clientY))
             return;
         trackerRef.current.addSample(e.clientX, e.clientY, e.timeStamp);
         const dy = e.clientY - d.startY;
+        if (!Number.isFinite(dy))
+            return;
         const mapped = dy < 0 ? rubberBand(dy, 120, 0.45) : dy;
         offsetTrackRef.current.jump(mapped);
         applyOffset(mapped);
@@ -96,7 +99,7 @@ export function BottomSheet({ label, open: openProp, defaultOpen = false, onOpen
         const dy = offsetTrackRef.current.at(now());
         const vy = trackerRef.current.velocity().y;
         const vh = typeof window !== 'undefined' && window.innerHeight > 0 ? window.innerHeight : 800;
-        if (sortedDetents && activeDetent !== undefined) {
+        if (sortedDetents && activeDetent !== undefined && Number.isFinite(activeDetent)) {
             const draggedRatio = Math.max(0, Math.min(1, activeDetent - dy / vh));
             const snapped = projectToDetent(draggedRatio, -vy, sortedDetents, 450);
             if (snapped <= 0) {
@@ -133,5 +136,5 @@ export function BottomSheet({ label, open: openProp, defaultOpen = false, onOpen
     if (!mounted)
         return null;
     const detentStyle = activeDetent !== undefined && activeDetent > 0 ? { blockSize: `${(activeDetent * 100).toFixed(1)}vh`, maxBlockSize: '95vh' } : undefined;
-    return (_jsxs(_Fragment, { children: [_jsx(Overlay, { onPress: dismissOnOutsidePress ? onClose : undefined }), _jsxs("div", { ref: ref, role: "dialog", "aria-modal": "true", "aria-label": label, "data-side": "bottom", "data-detent": activeDetent !== undefined ? String(activeDetent) : undefined, tabIndex: -1, onKeyDown: onTab, className: "cieo cieo-bottom-sheet", style: detentStyle, ...motionAttrs({ motion }), ...customizePart(slotProps?.root, 'cieo cieo-bottom-sheet', detentStyle, className), children: [positiveDetents.length > 1 ? (_jsx("button", { type: "button", "data-sheet-handle": "", "aria-label": strings.expandSheet, onClick: cycleDetent, onPointerDown: onPointerDown, onPointerMove: onPointerMove, onPointerUp: finishDrag, onPointerCancel: finishDrag, ...customizePart(slotProps?.handle) })) : Boolean(sortedDetents) || (dragToDismiss && canClose) ? (_jsx("div", { "data-sheet-handle": "", "aria-hidden": "true", onPointerDown: onPointerDown, onPointerMove: onPointerMove, onPointerUp: finishDrag, onPointerCancel: finishDrag, ...customizePart(slotProps?.handle) })) : null, children] })] }));
+    return (_jsxs(_Fragment, { children: [_jsx(Overlay, { onPress: dismissOnOutsidePress ? onClose : undefined }), _jsxs("div", { ref: ref, role: "dialog", "aria-modal": "true", "aria-label": label, "data-side": "bottom", "data-detent": activeDetent !== undefined && Number.isFinite(activeDetent) ? String(activeDetent) : undefined, tabIndex: -1, onKeyDown: onTab, className: "cieo cieo-bottom-sheet", style: detentStyle, ...motionAttrs({ motion }), ...customizePart(slotProps?.root, 'cieo cieo-bottom-sheet', detentStyle, className), children: [positiveDetents.length > 1 ? (_jsx("button", { type: "button", "data-sheet-handle": "", "aria-label": strings.expandSheet, onClick: cycleDetent, onPointerDown: onPointerDown, onPointerMove: onPointerMove, onPointerUp: finishDrag, onPointerCancel: finishDrag, ...customizePart(slotProps?.handle) })) : Boolean(sortedDetents) || (dragToDismiss && canClose) ? (_jsx("div", { "data-sheet-handle": "", "aria-hidden": "true", onPointerDown: onPointerDown, onPointerMove: onPointerMove, onPointerUp: finishDrag, onPointerCancel: finishDrag, ...customizePart(slotProps?.handle) })) : null, children] })] }));
 }

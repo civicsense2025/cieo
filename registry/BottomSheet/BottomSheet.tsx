@@ -80,7 +80,8 @@ export function BottomSheet({
     : undefined;
 
   const { strings } = useCieoI18n();
-  const sortedDetents = detents && detents.length > 0 ? [...new Set(detents)].sort((a, b) => a - b) : null;
+  const cleanDetents = detents ? [...new Set(detents.filter((d) => Number.isFinite(d)).map((d) => Math.min(1, Math.max(0, d))))].sort((a, b) => a - b) : [];
+  const sortedDetents = cleanDetents.length > 0 ? cleanDetents : null;
   const positiveDetents = sortedDetents ? sortedDetents.filter((d) => d > 0) : [];
   const fallbackDetent = sortedDetents
     ? defaultDetent ?? (sortedDetents.length > 1 && sortedDetents[0] === 0 ? sortedDetents[1]! : sortedDetents[sortedDetents.length - 1]!)
@@ -119,7 +120,7 @@ export function BottomSheet({
   };
 
   const onPointerDown = (e: ReactPointerEvent<HTMLElement>) => {
-    if (!dragToDismiss || e.button !== 0) return;
+    if (!dragToDismiss || e.button !== 0 || !Number.isFinite(e.clientX) || !Number.isFinite(e.clientY)) return;
     cancelDragSpringRef.current?.();
     cancelDragSpringRef.current = null;
     dragSessionRef.current = { id: e.pointerId, startY: e.clientY };
@@ -130,9 +131,10 @@ export function BottomSheet({
 
   const onPointerMove = (e: ReactPointerEvent<HTMLElement>) => {
     const d = dragSessionRef.current;
-    if (!d || d.id !== e.pointerId) return;
+    if (!d || d.id !== e.pointerId || !Number.isFinite(e.clientX) || !Number.isFinite(e.clientY)) return;
     trackerRef.current.addSample(e.clientX, e.clientY, e.timeStamp);
     const dy = e.clientY - d.startY;
+    if (!Number.isFinite(dy)) return;
     const mapped = dy < 0 ? rubberBand(dy, 120, 0.45) : dy;
     offsetTrackRef.current.jump(mapped);
     applyOffset(mapped);
@@ -148,7 +150,7 @@ export function BottomSheet({
     const vy = trackerRef.current.velocity().y;
     const vh = typeof window !== 'undefined' && window.innerHeight > 0 ? window.innerHeight : 800;
 
-    if (sortedDetents && activeDetent !== undefined) {
+    if (sortedDetents && activeDetent !== undefined && Number.isFinite(activeDetent)) {
       const draggedRatio = Math.max(0, Math.min(1, activeDetent - dy / vh));
       const snapped = projectToDetent(draggedRatio, -vy, sortedDetents, 450);
       if (snapped <= 0) {
@@ -194,7 +196,7 @@ export function BottomSheet({
         aria-modal="true"
         aria-label={label}
         data-side="bottom"
-        data-detent={activeDetent !== undefined ? String(activeDetent) : undefined}
+        data-detent={activeDetent !== undefined && Number.isFinite(activeDetent) ? String(activeDetent) : undefined}
         tabIndex={-1}
         onKeyDown={onTab}
         className="cieo cieo-bottom-sheet"

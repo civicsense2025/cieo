@@ -290,3 +290,11 @@ test('Every handwritten src/ file is strictly <= 300 lines', () => {
   walk('src');
   assert.deepEqual(violations, []);
 });
+
+test('BottomSheet ignores non-finite detents and pointer coordinates', () => {
+  const html = renderToStaticMarkup(h(BottomSheet, { label: 'Inspector', defaultOpen: true, detents: [0, Number.NaN, 0.5] }, 'Sheet body'));
+  assert.match(html, /data-detent="0\.5"/);
+  assert.doesNotMatch(html, /NaN|Infinity/);
+  const src = readFileSync('src/primitives/BottomSheet/BottomSheet.tsx', 'utf8');
+  assert.match(src, /Number\.isFinite\(e\.clientY\)/);
+});
