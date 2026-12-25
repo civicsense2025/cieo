@@ -84,7 +84,7 @@ export function collect(repo = root, entries = ENTRY_PAGES) {
   return { files: [...files].sort(), missing: missing.sort() };
 }
 
-/** Refuses any output folder that could hold source: outside the repo (and not an ancestor of it), or one hidden folder directly inside it. */
+/** Refuses any output folder that could hold source: outside the repo (and not an ancestor of it), or one hidden folder directly inside it other than repository metadata. */
 export function assertSafeOut(out, repo = root) {
   const down = relative(repo, out), up = relative(out, repo);
   const inside = down !== '' && !down.startsWith('..') && !isAbsolute(down);
@@ -92,7 +92,8 @@ export function assertSafeOut(out, repo = root) {
     if (up === '' || (!up.startsWith('..') && !isAbsolute(up))) throw new Error(`Refusing to delete '${out}': it is or contains the repository`);
     return;
   }
-  if (down.includes(sep) || !down.startsWith('.')) throw new Error(`Refusing to delete and rebuild '${out}': use a hidden folder such as .deploy, or one outside the repo`);
+  if (down.includes(sep) || !down.startsWith('.') || down === '.git' || down === '.github') throw new Error(`Refusing to delete and rebuild '${out}': use a hidden folder such as .deploy, or one outside the repo`);
+  if (existsSync(out) && !statSync(out).isDirectory()) throw new Error(`Refusing to delete '${out}': it is not a folder`);
 }
 
 function inlineCssImports(repo, rel, seen = new Set()) {

@@ -73,7 +73,8 @@ test('a link with the wrong letter case fails, because Cloudflare is case-sensit
 test('the output folder can never be the repository, a source folder or an ancestor', () => {
   const repo = mkdtempSync(join(tmpdir(), 'cieo-deploy-repo-'));
   try {
-    for (const bad of [repo, join(repo, 'src'), join(repo, 'site/components'), join(repo, '..'), join(repo, 'dist')]) assert.throws(() => assertSafeOut(bad, repo), /Refusing/, bad);
+    write(repo, '.gitignore', 'node_modules\n');
+    for (const bad of [repo, join(repo, 'src'), join(repo, 'site/components'), join(repo, '..'), join(repo, 'dist'), join(repo, '.git'), join(repo, '.github'), join(repo, '.gitignore')]) assert.throws(() => assertSafeOut(bad, repo), /Refusing/, bad);
     for (const ok of [join(repo, '.deploy'), join(tmpdir(), 'somewhere-else')]) assert.doesNotThrow(() => assertSafeOut(ok, repo), ok);
   } finally { rmSync(repo, { recursive: true, force: true }); }
 });
