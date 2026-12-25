@@ -1,6 +1,7 @@
 // test/primitives-audio-playback.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { AudioPlayButton, audioPlayButtonName } from '../dist/primitives/AudioPlayButton/AudioPlayButton.js';
@@ -35,6 +36,11 @@ test('AudioPlayButton loading is busy and keeps both morph halves in the markup'
   assert.equal((m.match(/cieo-audio-play-button-half/g) ?? []).length, 2);
 });
 
+test('AudioPlayer ignores non-finite seek targets', () => {
+  const src = readFileSync('src/primitives/AudioPlayer/AudioPlayer.tsx', 'utf8');
+  assert.match(src, /if \(!a \|\| !Number\.isFinite\(t\)\) return;/);
+});
+
 // waveform math
 test('waveformBars buckets by max, normalizes to 1 and never drops below the floor', () => {
   assert.deepEqual(waveformBars([0.1, 0.5, 0.2, 1], 2), [0.5, 1]);
@@ -63,6 +69,8 @@ test('seekFromPointer maps x to seconds and clamps', () => {
   assert.equal(seekFromPointer(10, 0, 60), 0);
   assert.equal(seekFromPointer(10, 100, Number.NaN), 0);
   assert.equal(seekFromPointer(10, 100, 0), 0);
+  assert.equal(seekFromPointer(Number.NaN, 100, 60), 0);
+  assert.equal(seekFromPointer(undefined, 100, 60), 0);
 });
 test('waveformKeyStep map: arrows 5s, pages 10 percent, ends, clamped, others null', () => {
   assert.equal(waveformKeyStep('ArrowRight', 10, 63), 15);
