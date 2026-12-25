@@ -58,6 +58,12 @@ test('CompareCurtain is a slider with keyboard support and live text', () => {
   }
 });
 
+test('CompareCurtain repaints when the reading direction is first read', () => {
+  const code = src('CompareCurtain');
+  assert.match(code, /const wasRtl = rtlRef\.current;/);
+  assert.match(code, /rtlRef\.current !== wasRtl/);
+});
+
 test('curtainFraction measures from the inline-start edge in both directions', () => {
   assert.equal(curtainFraction(30, 0, 100, false), 0.3);
   assert.equal(curtainFraction(30, 0, 100, true), 0.7);
