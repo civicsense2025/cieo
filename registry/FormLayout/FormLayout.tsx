@@ -15,6 +15,7 @@ export interface FormLayoutProps {
 }
 
 export function FormLayout({ className, slotProps, columns = 1, children }: FormLayoutProps) {
+  columns = Number.isInteger(columns) && columns >= 1 && columns <= 4 ? columns : 1;
   return (
     <div data-columns={columns} style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }} className="cieo cieo-form-layout" {...customizePart(slotProps?.root, "cieo cieo-form-layout", { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }, className)}>
       {children}
