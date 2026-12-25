@@ -1,6 +1,7 @@
 /* Presence (enter/exit), content swap, and persistent property tracking on DOM elements. */
 import { EXIT, S, Track, allowed, clamp, config, now, prog, run, type MotionKind, type SpringConfig } from '../core/spring.js';
-import { animate, gapFor, list, noop, owners, paint, paintFrom, st, type Cancel, type From, type Targets } from './paint.js';
+import { animate, gapFor, list, noop, owners, paint, paintFrom, type Cancel, type From, type Targets } from './paint.js';
+import { styleLease } from '../primitives/style-lease.js';
 
 export interface PresenceOptions {
   kind?: MotionKind;
@@ -119,15 +120,35 @@ export function swap(host: Element, next: string | Node, opts: SwapOptions = {})
 }
 
 const IDENTITY: Record<string, number> = { x: 0, y: 0, scale: 1, opacity: 1 };
-const tracked = new WeakMap<Element, { tracks: Map<string, Track>; job: Cancel | null; fresh: boolean; lx: number; ly: number; ls: number; lo: number; ltClear: boolean; loClear: boolean; lc: Map<string, number> }>();
+
+interface TrackedRec {
+  tracks: Map<string, Track>;
+  job: Cancel | null;
+  fresh: boolean;
+  lx: number;
+  ly: number;
+  ls: number;
+  lo: number;
+  ltClear: boolean;
+  loClear: boolean;
+  lc: Map<string, number>;
+  transformLease: ReturnType<typeof styleLease> | null;
+  jobLease: ReturnType<typeof styleLease> | null;
+  willSet: boolean;
+}
+const tracked = new WeakMap<Element, TrackedRec>();
 
 export function track(el: Element, prop: string, value: number, opts: { kind?: MotionKind; cfg?: SpringConfig } = {}): Cancel {
   const kind = opts.kind || 'feedback';
   const custom = prop.startsWith('--');
-  if (!custom && !(prop in IDENTITY)) throw new TypeError(`track cannot move ${prop}`);
+  if (!custom && !Object.hasOwn(IDENTITY, prop)) throw new TypeError(`track cannot move ${prop}`);
+  if (!Number.isFinite(value)) throw new RangeError('track requires a finite value');
   let rec = tracked.get(el);
   if (!rec) {
-    rec = { tracks: new Map(), job: null, fresh: true, lx: 0, ly: 0, ls: 1, lo: 1, ltClear: true, loClear: true, lc: new Map() };
+    rec = {
+      tracks: new Map(), job: null, fresh: true, lx: 0, ly: 0, ls: 1, lo: 1, ltClear: true, loClear: true, lc: new Map(),
+      transformLease: null, jobLease: null, willSet: false,
+    };
     tracked.set(el, rec);
   }
   const r = rec;
@@ -145,7 +166,13 @@ export function track(el: Element, prop: string, value: number, opts: { kind?: M
     if (tx !== undefined || ty !== undefined || ts !== undefined) {
       const tClear = !(x || y || s !== 1);
       if (first || tClear !== r.ltClear || Math.abs(x - r.lx) >= 0.01 || Math.abs(y - r.ly) >= 0.01 || Math.abs(s - r.ls) >= 0.0005) {
-        st(el).transform = tClear ? '' : `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) scale(${s.toFixed(4)})`;
+        if (tClear) {
+          r.transformLease?.restore('transform');
+          r.transformLease = null;
+        } else {
+          if (!r.transformLease) r.transformLease = styleLease(el);
+          r.transformLease.write('transform', `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) scale(${s.toFixed(4)})`);
+        }
         r.lx = x;
         r.ly = y;
         r.ls = s;
@@ -155,7 +182,8 @@ export function track(el: Element, prop: string, value: number, opts: { kind?: M
     if (to !== undefined) {
       const oClear = o === 1;
       if (first || oClear !== r.loClear || Math.abs(o - r.lo) >= 0.0005) {
-        st(el).opacity = oClear ? '' : clamp(o).toFixed(3);
+        if (!r.jobLease) r.jobLease = styleLease(el);
+        r.jobLease.write('opacity', oClear ? '' : clamp(o).toFixed(3));
         r.lo = o;
         r.loClear = oClear;
       }
@@ -166,7 +194,8 @@ export function track(el: Element, prop: string, value: number, opts: { kind?: M
       const cv = entry[1].at(t);
       const prev = r.lc.get(k);
       if (prev === undefined || Math.abs(cv - prev) >= 0.00005) {
-        st(el).setProperty(k, String(+cv.toFixed(4)));
+        if (!r.jobLease) r.jobLease = styleLease(el);
+        r.jobLease.write(k, String(+cv.toFixed(4)));
         r.lc.set(k, cv);
       }
     }
@@ -175,7 +204,15 @@ export function track(el: Element, prop: string, value: number, opts: { kind?: M
   const settle = () => {
     r.tracks.forEach((tr) => tr.jump(tr.target));
     draw(now(), true);
-    st(el).removeProperty('will-change');
+    if (r.willSet) {
+      r.jobLease?.restore('will-change');
+      r.willSet = false;
+    }
+    if (r.jobLease) {
+      r.jobLease.release('opacity');
+      for (const k of r.tracks.keys()) if (k.startsWith('--')) r.jobLease.release(k);
+      r.jobLease = null;
+    }
     if (r.job && owners.get(el) === r.job) owners.delete(el);
     r.job = null;
     if (!el.getAttribute('style')) el.removeAttribute('style');
@@ -189,14 +226,18 @@ export function track(el: Element, prop: string, value: number, opts: { kind?: M
   r.tracks.get(prop)!.set(value, config(kind, opts.cfg || S.base));
   if (!r.job) {
     owners.get(el)?.();
-    st(el).willChange = 'transform, opacity';
-    r.job = run({ kind, step: (t) => {
+    if (!r.jobLease) r.jobLease = styleLease(el);
+    r.willSet = r.jobLease.write('will-change', 'transform, opacity');
+    const job = run({ kind, step: (t) => {
       draw(t);
       let moving = false;
       for (const tr of r.tracks.values()) if (tr.prune(t) > 0) moving = true;
       return moving;
     }, finish: settle });
-    owners.set(el, r.job);
+    if (r.willSet) {
+      r.job = job;
+      owners.set(el, job);
+    }
   }
   return r.job || noop;
 }
