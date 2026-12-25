@@ -134,6 +134,12 @@ test('Toast deadline pauses on hover/focus and resumes with the time left', () =
   assert.deepEqual(pauseToastDeadline(startToastDeadline(5000, 1000), 7000), { remaining: 0, firesAt: null });
   assert.deepEqual(startToastDeadline(0, 1000), { remaining: 0, firesAt: null });
   assert.deepEqual(startToastDeadline(-5, 1000), { remaining: 0, firesAt: null });
+  assert.deepEqual(startToastDeadline(Number.NaN, 1000), { remaining: 0, firesAt: null });
+  assert.deepEqual(startToastDeadline(Number.POSITIVE_INFINITY, 1000), { remaining: 0, firesAt: null });
+  assert.deepEqual(startToastDeadline(1e12, 1000), { remaining: 2_147_483_647, firesAt: 1000 + 2_147_483_647 });
+  assert.deepEqual(startToastDeadline(5000, Number.NaN), { remaining: 5000, firesAt: 5000 });
+  assert.deepEqual(pauseToastDeadline({ remaining: 5000, firesAt: 6000 }, Number.NaN), { remaining: 6000, firesAt: null });
+  assert.equal(resumeToastDelay({ remaining: Number.NaN, firesAt: null }), 0);
   const code = src('Toast');
   for (const marker of ['onPointerEnter', 'onPointerLeave', 'onFocus={pause}', 'onBlur', 'relatedTarget', 'startToastDeadline', 'pauseToastDeadline', 'resumeToastDelay']) {
     assert.ok(code.includes(marker), `missing marker: ${marker}`);

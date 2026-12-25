@@ -16,18 +16,24 @@ export interface ToastDeadline {
   /** Epoch ms the running timer fires, or null when paused or disabled. */
   firesAt: number | null;
 }
-/** Starts (or restarts) the deadline for a duration at now. Non-positive durations never fire. */
+const MAX_TOAST_DURATION = 2_147_483_647;
+
+/** Starts (or restarts) the deadline for a duration at now. Non-positive and non-finite durations never fire; longer durations are capped at the maximum timer delay. */
 export function startToastDeadline(duration: number, now: number): ToastDeadline {
-  return duration > 0 ? { remaining: duration, firesAt: now + duration } : { remaining: 0, firesAt: null };
+  if (!Number.isFinite(duration) || duration <= 0) return { remaining: 0, firesAt: null };
+  const safeDuration = Math.min(duration, MAX_TOAST_DURATION);
+  const base = Number.isFinite(now) ? now : 0;
+  return { remaining: safeDuration, firesAt: base + safeDuration };
 }
 /** Freezes a running deadline at now; the returned remaining resumes it later. Idles pass through. */
 export function pauseToastDeadline(state: ToastDeadline, now: number): ToastDeadline {
   if (state.firesAt === null) return state;
-  return { remaining: Math.max(0, state.firesAt - now), firesAt: null };
+  const base = Number.isFinite(now) ? now : 0;
+  return { remaining: Math.max(0, state.firesAt - base), firesAt: null };
 }
 /** ms to arm when resuming a paused deadline; 0 means no timer. */
 export function resumeToastDelay(state: ToastDeadline): number {
-  return state.firesAt === null ? state.remaining : 0;
+  return state.firesAt === null && Number.isFinite(state.remaining) && state.remaining > 0 ? state.remaining : 0;
 }
 
 export interface ToastProps extends MotionProps {
@@ -100,16 +106,17 @@ export function Toast({
   }
   function arm(ms: number) {
     clearTimer();
-    if (ms <= 0 || !open) {
+    if (!Number.isFinite(ms) || ms <= 0 || !open) {
       deadline.current = { remaining: 0, firesAt: null };
       return;
     }
-    deadline.current = startToastDeadline(ms, Date.now());
+    const delay = Math.min(ms, MAX_TOAST_DURATION);
+    deadline.current = startToastDeadline(delay, Date.now());
     timer.current = setTimeout(() => {
       timer.current = null;
       deadline.current = { remaining: 0, firesAt: null };
       done.current();
-    }, ms);
+    }, delay);
   }
   useEffect(() => {
     arm(duration);
