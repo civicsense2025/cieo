@@ -66,7 +66,7 @@ export function reduceReorder(state, event, labels = {}) {
             };
         }
         case 'MOVE': {
-            if (state.activeId === null)
+            if (state.activeId === null || !Number.isInteger(event.overIndex))
                 return unchanged(state, event);
             const overIndex = Math.max(0, Math.min(state.order.length - 1, event.overIndex));
             if (overIndex === state.targetIndex)

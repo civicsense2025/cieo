@@ -299,6 +299,20 @@ test('6. reorder: active dragged ID, target index, displacement signs, haptics, 
   assert.match(drop.announcement ?? '', /position 4 of 4/);
 });
 
+test('6b. reorder ignores non-integer move targets', () => {
+  const m = createReorderMachine({ order: ['a', 'b', 'c'] });
+  m.send({ type: 'LIFT', id: 'a', mode: 'keyboard' });
+  const before = m.getSnapshot();
+  for (const overIndex of [NaN, 1.5, Infinity]) {
+    const env = m.send({ type: 'MOVE', overIndex });
+    assert.equal(env.changed, false, `MOVE ${overIndex}`);
+    assert.deepEqual(m.getSnapshot(), before);
+  }
+  const drop = m.send({ type: 'DROP' });
+  assert.deepEqual(drop.next.order, ['a', 'b', 'c']);
+  assert.match(drop.announcement ?? '', /position 1 of 3/);
+});
+
 test('7. fieldValidation: reward early on input when invalid, punish late on blur, preserve message', () => {
   const m = createFieldValidationMachine({
     validate: (v) => (v.includes('@') ? null : 'Enter a valid email address.'),
