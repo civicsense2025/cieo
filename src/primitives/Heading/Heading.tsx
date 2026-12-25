@@ -14,9 +14,10 @@ export interface HeadingProps {
 }
 
 export function Heading({ className, slotProps, level = 2, children }: HeadingProps) {
-  const Tag = `h${level}` as const;
+  const safeLevel = Number.isInteger(level) && level >= 1 && level <= 6 ? level : 2;
+  const Tag = `h${safeLevel}` as const;
   return (
-    <Tag data-level={level} className="cieo cieo-p-heading" {...customizePart(slotProps?.root, "cieo cieo-p-heading", undefined, className)}>
+    <Tag data-level={safeLevel} className="cieo cieo-p-heading" {...customizePart(slotProps?.root, "cieo cieo-p-heading", undefined, className)}>
       {children}
     </Tag>
   );
