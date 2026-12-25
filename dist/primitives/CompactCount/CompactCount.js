@@ -4,15 +4,23 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 /* CompactCount. A count shortened for scanning (26.3K) whose digits roll in the direction of change. The exact number stays in the accessible text. */
 import { Digits } from '../../react/index.js';
 import { customizePart } from '../customization.js';
-/** Short, locale-aware form of a count: 164, 1.2K, 26.3K, 4M. Negative, fractional and non-finite input is clamped to a whole count of at least 0. */
+function numberFormat(locale, options) {
+    try {
+        return new Intl.NumberFormat(locale, options);
+    }
+    catch {
+        return new Intl.NumberFormat('en', options);
+    }
+}
+/** Short, locale-aware form of a count: 164, 1.2K, 26.3K, 4M. Negative, fractional and non-finite input is clamped to a whole count of at least 0. An invalid locale falls back to en. */
 export function formatCompactCount(n, locale = 'en') {
     const whole = Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
-    return new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(whole);
+    return numberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(whole);
 }
-/** Exact form for screen readers and titles: 26,300. */
+/** Exact form for screen readers and titles: 26,300. An invalid locale falls back to en. */
 export function formatExactCount(n, locale = 'en') {
     const whole = Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
-    return new Intl.NumberFormat(locale).format(whole);
+    return numberFormat(locale).format(whole);
 }
 export function CompactCount({ className, slotProps, value, locale = 'en', unit, hideZero = true, motion = true }) {
     const short = formatCompactCount(value, locale);
