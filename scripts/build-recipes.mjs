@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { minifySync } from 'vite';
 import { brands } from '../design/index.js';
 import { siteFooter, siteHeader, siteStyles } from './lib/site-chrome.mjs';
+import { assertBlockPaths } from './lib/blocks.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const check = process.argv.includes('--check');
@@ -24,7 +25,7 @@ const slugify = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 const indexRecords = JSON.parse(readAtom('index.json')).filter((r) => r.file.startsWith('blocks/'));
-const blocksList = JSON.parse(readAtom('blocks.json'));
+const blocksList = assertBlockPaths(JSON.parse(readAtom('blocks.json')));
 const sharedFiles = blocksList.filter((f) => f.includes('-shared.js') && f !== 'blocks/000-shared.js');
 
 // Map every primitive directory for bidirectional recipe <-> component links

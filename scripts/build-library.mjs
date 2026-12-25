@@ -2,11 +2,12 @@
 // Reassembles docs/library.html from atoms/web (shell, runtime and every block, in blocks.json order).
 import fs from 'node:fs';
 import path from 'node:path';
+import { assertBlockPaths } from './lib/blocks.mjs';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const dir = path.join(root, 'atoms/web');
 const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
-const blocks = JSON.parse(read('blocks.json'));
+const blocks = assertBlockPaths(JSON.parse(read('blocks.json')));
 
 // Captions: recipe demos keep a trailing `<div class="hint">…</div>` inside
 // their stage HTML. The build lifts trailing plain-text hints out of the

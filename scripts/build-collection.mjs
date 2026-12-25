@@ -4,12 +4,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { assertBlockPaths } from './lib/blocks.mjs';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const dir=path.join(root,'atoms/web');
 const read=f=>fs.readFileSync(path.join(dir,f),'utf8');
 const args=process.argv.slice(2),linked=args.includes('--linked');
 const out=path.resolve(args.find(a=>!a.startsWith('--'))||path.join(root,'docs/collection.html'));
-const blocks=JSON.parse(read('blocks.json'));
+const blocks=assertBlockPaths(JSON.parse(read('blocks.json')));
 const styles=['tokens','shell','atoms','dialogs'].map(f=>`catalog/${f}.css`);
 const scripts=['runtime.core.js',...blocks,...['icons','isolation','appearance','navigation','gallery','dialogs','inspector'].map(f=>`catalog/${f}.js`),'catalog/runtime.js'];
 const index=JSON.parse(read('index.json'));
