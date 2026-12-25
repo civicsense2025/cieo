@@ -365,6 +365,18 @@ test('8. toastQueue: bounded maxVisible, priority ordering, pause/resume, swipe 
   assert.equal(q.getSnapshot().queued.length, 0);
 });
 
+test('8b. toastQueue ignores non-finite and negative ticks', () => {
+  const q = createToastQueueMachine({ maxVisible: 2 });
+  q.enqueue({ id: 't1', message: 'Saved', durationMs: 3000 });
+  const before = q.getSnapshot();
+  for (const delta of [NaN, Infinity, -Infinity, -1000]) {
+    q.tick(delta);
+    assert.deepEqual(q.getSnapshot(), before, `tick ${delta}`);
+  }
+  q.tick(1000);
+  assert.equal(q.getSnapshot().visible[0].remainingMs, 2000);
+});
+
 test('cieo/state/react hooks render cleanly on the server via useSyncExternalStore', () => {
   function ServerProbe() {
     const [val] = useControllableState({ defaultValue: 'uncontrolled' });
