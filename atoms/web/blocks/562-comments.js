@@ -155,7 +155,7 @@ atom({ id:'comments-link-preview', cat:'Comments', name:'Link preview unfurl', b
     const sw = new Swap('none'), h = new Track(0, S.soft), SAMPLE = 'https://www.fieldnotes.example.org/essays/slow-motion-for-fast-interfaces';
     let url = '', readyAt = 0;
     const parse = v => { try { const u = new URL(v.trim()); if (!/^https?:$/.test(u.protocol) || !u.hostname.includes('.')) return null; return u; } catch { return null; } };
-    const titleOf = u => { const seg = u.pathname.split('/').filter(Boolean).pop() || ''; const s = decodeURIComponent(seg).replace(/\.[a-z0-9]{2,4}$/i, '').replace(/[-_]+/g, ' ').trim(); return s ? s.replace(/\b\w/g, c => c.toUpperCase()) : 'Untitled page'; };
+    const titleOf = u => { const seg = u.pathname.split('/').filter(Boolean).pop() || ''; let s = seg; try { s = decodeURIComponent(seg); } catch {} s = s.replace(/\.[a-z0-9]{2,4}$/i, '').replace(/[-_]+/g, ' ').trim(); return s ? s.replace(/\b\w/g, c => c.toUpperCase()) : 'Untitled page'; };
     const collapse = () => { url = ''; readyAt = 0; sw.to('none'); if (REDUCE) h.jump(0); else h.set(0, S.soft); };
     const show = v => { const u = parse(v); if (!u){ if (url) collapse(); return; } if (u.href === url) return; url = u.href;
       dom.textContent = u.hostname.replace(/^www\./, ''); title.textContent = titleOf(u); const t = now();
