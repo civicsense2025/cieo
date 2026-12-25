@@ -322,3 +322,9 @@ test('BottomSheet normalizes default, controlled and changed detents to the perm
   assert.match(src, /onPointerCancel=\{\(e\) => finishDrag\(e, true\)\}/);
   assert.match(src, /const valid = !canceled && Number\.isFinite\(e\.clientX\) && Number\.isFinite\(e\.clientY\)/);
 });
+
+test('preset lookups ignore prototype keys', () => {
+  for (const f of ['src/primitives/MotionFrame/MotionFrame.tsx', 'src/primitives/MorphSurface/MorphSurface.tsx', 'src/primitives/StaggerGroup/StaggerGroup.tsx', 'src/react/hooks.ts', 'src/react/gesture.ts']) {
+    assert.match(readFileSync(f, 'utf8'), /Object\.hasOwn\(S, p\)/, f);
+  }
+});

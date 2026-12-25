@@ -612,7 +612,7 @@ final class CommentRailGeometryTests: XCTestCase {
         XCTAssertEqual(reply.lineWidth, 2)
     }
 
-    func testTheConnectorRunsDownTheParentAvatarCentreLine() {
+    func testTheConnectorRunsDownTheParentAvatarCenterLine() {
         let reply = CommentRailGeometry(metrics: metrics, depth: 1)
         XCTAssertEqual(reply.railX, -(metrics.medium + 17))
         XCTAssertEqual(reply.avatarCenterY, metrics.compact + 13)

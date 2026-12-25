@@ -2,6 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
+import { createElement as h } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { Calendar } from '../dist/primitives/Calendar/Calendar.js';
 
 const COMPONENTS = [
   { name: 'CheckboxInput', id: 'core.checkbox-input', markers: ['Checkbox as CheckboxInput', 'controls/Toggles.js', 'CheckboxInputProps'] },
@@ -53,6 +56,38 @@ for (const c of COMPONENTS) {
     if (m.properties.length > 0) assert.ok(rows >= m.properties.length, `expected >=${m.properties.length} prop rows, got ${rows}`);
   });
 }
+
+test('Calendar clamps an invalid year or month instead of throwing or rendering invalid dates', () => {
+  for (const [year, month, days] of [[Number.NaN, 1, 31], [2026, Number.NaN, 31], [2026, 13, 31], [2026, 0, 31], [2026, 1.5, 31], [1e9, 2, 28]]) {
+    const html = renderToStaticMarkup(h(Calendar, { year, month }));
+    assert.match(html, /aria-label="\d{4}-\d{1,2}"/);
+    assert.doesNotMatch(html, /NaN|Infinity/);
+    assert.equal((html.match(/class="cieo-p-calendar-day"/g) || []).length, days, `${year}-${month}`);
+  }
+});
+
+test('Calendar uses full proleptic years and padded ISO keys for years 1-99', () => {
+  const cases = [
+    [1, 1, 1, 31, '0001-01-01'],
+    [4, 2, 0, 29, '0004-02-01'],
+    [99, 1, 4, 31, '0099-01-01'],
+    [100, 2, 1, 28, '0100-02-01'],
+    [1900, 2, 4, 28, '1900-02-01'],
+    [2000, 2, 2, 29, '2000-02-01'],
+    [2026, 1, 4, 31, '2026-01-01'],
+  ];
+  for (const [year, month, blanks, days, firstKey] of cases) {
+    const html = renderToStaticMarkup(h(Calendar, { year, month }));
+    const label = `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}`;
+    assert.match(html, new RegExp(`aria-label="${label}"`), label);
+    assert.equal((html.match(/class="cieo-p-calendar-blank"/g) || []).length, blanks, `${label} blanks`);
+    assert.equal((html.match(/class="cieo-p-calendar-day"/g) || []).length, days, `${label} days`);
+    assert.match(html, new RegExp(`aria-label="${firstKey}"`), firstKey);
+    assert.doesNotMatch(html, /NaN|Infinity/);
+  }
+  assert.match(renderToStaticMarkup(h(Calendar, { year: 4, month: 2 })), /aria-label="0004-02-29"/);
+  assert.doesNotMatch(renderToStaticMarkup(h(Calendar, { year: 1900, month: 2 })), /1900-02-29/);
+});
 
 test('lane form manifest ids are unique', () => {
   const ids = COMPONENTS.map((c) => JSON.parse(readFileSync(`src/primitives/${c.name}/manifest.json`, 'utf8')).id);

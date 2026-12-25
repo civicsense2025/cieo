@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { S, Track, allowed, config, now, run, state } from '../core/spring.js';
 import { edges, enter, exit, flip, swap } from '../dom/index.js';
 export const useIso = typeof window === 'undefined' ? useEffect : useLayoutEffect;
-const cfgOf = (p) => (typeof p === 'string' ? S[p] : p);
+const cfgOf = (p) => (typeof p === 'string' ? (Object.hasOwn(S, p) ? S[p] : S.base) : p);
 /** True while the user (or the app, via data-motion="reduced") asks for reduced motion. */
 const reducedSubs = new Set();
 let reducedCached = null;

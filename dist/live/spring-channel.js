@@ -3,6 +3,7 @@ const bound = (value, name, min, max) => {
         throw new RangeError(name);
     return value;
 };
+export const checkSpringValue = (value, name) => bound(value, name, -1e12, 1e12);
 // A live control needs current position and velocity, not an ever-growing event history.
 export class SpringChannel {
     constructor(value, atSeconds, options = {}) {

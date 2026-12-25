@@ -4,7 +4,9 @@ export declare function rubberBand(overshoot: number, dimension: number, resista
 export declare function projectMomentum(value: number, velocity: number, decelerationRate?: number): number;
 /** Snaps a dragged value and release velocity to the projected detent, handling both normalized [0..1] and pixel detents. */
 export declare function projectToDetent(value: number, velocity: number, detents: readonly number[], velocityThreshold?: number): number;
-/** Bounded sliding-window pointer velocity estimator (returns px/second; prunes samples older than 100 ms). */
+/** Bounded sliding-window pointer velocity estimator (returns px/second; prunes samples older than windowMs).
+ * windowMs is clamped to [16, 10_000] ms and maxSamples to the integer range [2, 256].
+ * Samples must arrive in non-decreasing time order; a sample earlier than the last retained sample starts a new window. */
 export declare class PointerVelocityTracker {
     private samples;
     private readonly windowMs;

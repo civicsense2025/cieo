@@ -36,7 +36,7 @@ export function waveformBars(peaks: number[], count: number): number[] {
 
 /** Seconds under a pointer at x within a track of the given width. Clamped to 0..duration; a zero-width track or unknown duration gives 0. */
 export function seekFromPointer(x: number, width: number, duration: number): number {
-  if (!(width > 0) || !Number.isFinite(duration) || duration <= 0) return 0;
+  if (!Number.isFinite(x) || !(width > 0) || !Number.isFinite(duration) || duration <= 0) return 0;
   return clamp(x / width, 0, 1) * duration;
 }
 
@@ -64,7 +64,9 @@ export function useScrub(duration: number, current: number, onSeek: ((seconds: n
   const dragging = useRef(false);
   const seekAt = (e: PointerEvent<HTMLElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
-    onSeek?.(seekFromPointer(e.clientX - r.left, r.width, duration));
+    const x = e.clientX - r.left;
+    if (!Number.isFinite(x)) return;
+    onSeek?.(seekFromPointer(x, r.width, duration));
   };
   return {
     onPointerDown(e: PointerEvent<HTMLElement>) {

@@ -9,6 +9,7 @@ export interface LiveSpringOptions {
     readonly positionTolerance?: number;
     readonly velocityTolerance?: number;
 }
+export declare const checkSpringValue: (value: number, name: string) => number;
 export declare class SpringChannel {
     private origin;
     private speed;

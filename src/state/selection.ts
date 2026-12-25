@@ -98,7 +98,7 @@ export function reduceSelection<T extends string = string>(
       };
     }
     case 'FOCUS': {
-      if (state.items.length === 0) return unchanged(state, event);
+      if (state.items.length === 0 || !Number.isInteger(event.index)) return unchanged(state, event);
       const idx = Math.min(state.items.length - 1, Math.max(0, event.index));
       if (idx === state.focusedIndex) return unchanged(state, event);
       return {
@@ -114,6 +114,7 @@ export function reduceSelection<T extends string = string>(
     case 'END': {
       const n = state.items.length;
       if (n === 0) return unchanged(state, event);
+      if (event.type === 'MOVE_FOCUS' && event.delta !== 1 && event.delta !== -1) return unchanged(state, event);
       let nextIdx: number;
       if (event.type === 'HOME') nextIdx = 0;
       else if (event.type === 'END') nextIdx = n - 1;

@@ -38,7 +38,7 @@ public struct AudioTime: View {
             .accessibilityLabel(Self.spoken(current: current, duration: duration, mode: mode))
     }
 
-    /// m:ss under an hour, h:mm:ss above. Negative and non-finite input reads as 0:00.
+    /// m:ss under an hour, h:mm:ss above. Negative, non-finite, or out-of-range input reads as 0:00.
     nonisolated public static func formatAudioTime(_ seconds: TimeInterval) -> String {
         let s = whole(seconds)
         let h = s / 3600, m = (s % 3600) / 60, r = s % 60
@@ -89,7 +89,8 @@ public struct AudioTime: View {
     }
 
     nonisolated private static func whole(_ seconds: TimeInterval) -> Int {
-        seconds.isFinite ? Int(max(0, seconds.rounded(.down))) : 0
+        guard seconds.isFinite else { return 0 }
+        return Int(exactly: max(0, seconds.rounded(.down))) ?? 0
     }
 }
 

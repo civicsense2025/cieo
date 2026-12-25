@@ -4,6 +4,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createElement as h } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { FormLayout } from '../dist/primitives/FormLayout/FormLayout.js';
+import { Grid } from '../dist/primitives/Grid/Grid.js';
 
 const LANE = [
   { name: 'Section', id: 'core.section', props: 2, tsx: [/<section/, /aria-label=\{label\}/, /cieo-section/], css: [/--cieo-space-4/, /cieo-section/] },
@@ -23,6 +27,19 @@ const LANE = [
   { name: 'ScrollableArea', id: 'core.scrollable-area', props: 2, tsx: [/data-orientation=\{orientation\}/, /maxHeight/, /cieo-scrollable-area/], css: [/overflow-y:\s*auto/, /overflow-x:\s*auto/] },
   { name: 'AppShell', id: 'core.app-shell', props: 0, tsx: [/cieo-app-shell/, /cieo-app-shell-nav/, /cieo-app-shell-main/], css: [/auto 1fr/, /--cieo-space-4/] },
 ];
+
+test('FormLayout and Grid clamp invalid column counts to their defaults', () => {
+  for (const columns of [0, -2, 2.5, Number.NaN, Number.POSITIVE_INFINITY, '2; color:red']) {
+    const form = renderToStaticMarkup(h(FormLayout, { columns }, 'field'));
+    assert.match(form, /data-columns="1"/);
+    assert.match(form, /grid-template-columns:repeat\(1, minmax\(0, 1fr\)\)/);
+    const grid = renderToStaticMarkup(h(Grid, { columns }, 'cell'));
+    assert.match(grid, /data-columns="12"/);
+    assert.match(grid, /grid-template-columns:repeat\(12, minmax\(0, 1fr\)\)/);
+  }
+  assert.match(renderToStaticMarkup(h(FormLayout, { columns: 3 }, 'field')), /data-columns="3"/);
+  assert.match(renderToStaticMarkup(h(Grid, { columns: 6 }, 'cell')), /data-columns="6"/);
+});
 
 const RSC_LAYOUT = new Set(['Section', 'Center', 'Grid', 'GridSpan', 'HStack', 'VStack']);
 for (const entry of LANE) {
