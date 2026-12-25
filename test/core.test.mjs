@@ -137,3 +137,34 @@ test('infinite time resolves to the settled state instead of NaN', () => {
   assert.equal(tr.at(Infinity), 100);
   assert.equal(tr.velocity(Infinity), 0);
 });
+
+test('a rejected Track.jump leaves the in-flight animation untouched', () => {
+  const tr = new Track(0).set(100, S.base, 0);
+  const before = { target: tr.target, at: [tr.at(0.05), tr.at(0.1), tr.at(0.2)], velocity: [tr.velocity(0.05), tr.velocity(0.1)] };
+  for (const bad of [NaN, Infinity, -Infinity]) {
+    assert.throws(() => tr.jump(bad), RangeError, String(bad));
+    assert.equal(tr.target, before.target);
+    assert.deepEqual([tr.at(0.05), tr.at(0.1), tr.at(0.2)], before.at);
+    assert.deepEqual([tr.velocity(0.05), tr.velocity(0.1)], before.velocity);
+  }
+});
+
+test('resp, vel and settleTime validate every numeric input and keep results finite', () => {
+  for (const bad of [NaN, -Infinity]) {
+    assert.throws(() => resp(bad, 1, 0, S.base), RangeError, `resp dt=${bad}`);
+    assert.throws(() => vel(bad, 1, 0, S.base), RangeError, `vel dt=${bad}`);
+  }
+  for (const bad of [NaN, Infinity, -Infinity]) {
+    assert.throws(() => resp(0.1, bad, 0, S.base), RangeError, `resp x0=${bad}`);
+    assert.throws(() => resp(0.1, 1, bad, S.base), RangeError, `resp v0=${bad}`);
+    assert.throws(() => vel(0.1, bad, 0, S.base), RangeError, `vel x0=${bad}`);
+    assert.throws(() => vel(0.1, 1, bad, S.base), RangeError, `vel v0=${bad}`);
+  }
+  for (const bad of [NaN, 0, -1, 2, Infinity]) assert.throws(() => settleTime(S.base, bad), RangeError, `epsilon=${bad}`);
+  assert.equal(settleTime(S.base, 1), 0);
+  assert.throws(() => resp(1, 1e308, 1e308, { w: 0.001 }), RangeError, 'overflowing resp result');
+  assert.throws(() => vel(1, -1e308, 1e308, { w: 10 }), RangeError, 'overflowing vel result');
+  assert.throws(() => new Track(0).at(NaN), RangeError);
+  assert.throws(() => new Track(0).velocity(-Infinity), RangeError);
+  assert.throws(() => new Track(0).prune(NaN), RangeError);
+});
