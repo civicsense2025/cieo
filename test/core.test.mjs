@@ -112,3 +112,28 @@ test('a reduced flag on <html> is page state, not a subtree: setMotionState can 
     if (prev === undefined) delete globalThis.document; else globalThis.document = prev;
   }
 });
+
+test('invalid spring configs and non-finite track inputs are rejected', () => {
+  for (const w of [0, -22, NaN, Infinity, 1e9]) {
+    assert.throws(() => resp(0.1, 1, 0, { w }), RangeError, `resp w=${w}`);
+    assert.throws(() => vel(0.1, 1, 0, { w }), RangeError, `vel w=${w}`);
+    assert.throws(() => settleTime({ w }), RangeError, `settleTime w=${w}`);
+    assert.throws(() => new Track(0, { w }), RangeError, `Track w=${w}`);
+  }
+  assert.throws(() => new Track(NaN), RangeError);
+  assert.throws(() => new Track(0).set(NaN), RangeError);
+  assert.throws(() => new Track(0).set(1, { w: 22 }, NaN), RangeError);
+  assert.throws(() => new Track(0).release(0, NaN, 1), RangeError);
+  assert.throws(() => new Track(0).jump(Infinity), RangeError);
+});
+
+test('infinite time resolves to the settled state instead of NaN', () => {
+  for (const cfg of Object.values(S)) {
+    assert.equal(resp(Infinity, 1, 0, cfg), 0);
+    assert.equal(vel(Infinity, 1, 0, cfg), 0);
+    assert.equal(prog(Infinity, 0, cfg), 1);
+  }
+  const tr = new Track(0).set(100, S.base, 0);
+  assert.equal(tr.at(Infinity), 100);
+  assert.equal(tr.velocity(Infinity), 0);
+});

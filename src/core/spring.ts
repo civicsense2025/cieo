@@ -30,9 +30,20 @@ export const clamp = (v: number, a = 0, b = 1): number => Math.min(b, Math.max(a
 const resolveZ = (cfg: SpringConfig): number =>
   cfg.z === undefined || !Number.isFinite(cfg.z) || state().reduced ? 1 : clamp(cfg.z, 0.7, 1);
 
+const checkConfig = (cfg: SpringConfig): void => {
+  if (!(cfg.w > 0 && cfg.w <= 10_000)) throw new RangeError('SpringConfig.w must be a finite number in (0, 10000]');
+};
+
+const finite = (value: number, name: string): number => {
+  if (!Number.isFinite(value)) throw new RangeError(`${name} must be a finite number`);
+  return value;
+};
+
 /** Offset left after dt seconds for a spring released at offset x0 with velocity v0. */
 export function resp(dt: number, x0: number, v0: number, cfg: SpringConfig): number {
+  checkConfig(cfg);
   if (dt <= 0) return x0;
+  if (dt === Infinity) return 0;
   const z = resolveZ(cfg);
   if (z >= 1) return Math.exp(-cfg.w * dt) * (x0 + (v0 + cfg.w * x0) * dt);
   const a = z * cfg.w;
@@ -42,7 +53,9 @@ export function resp(dt: number, x0: number, v0: number, cfg: SpringConfig): num
 
 /** Velocity of the same spring after dt seconds. */
 export function vel(dt: number, x0: number, v0: number, cfg: SpringConfig): number {
+  checkConfig(cfg);
   if (dt <= 0) return v0;
+  if (dt === Infinity) return 0;
   const z = resolveZ(cfg);
   if (z >= 1) return Math.exp(-cfg.w * dt) * (v0 - cfg.w * (v0 + cfg.w * x0) * dt);
   const a = z * cfg.w;
@@ -55,6 +68,7 @@ export const prog = (t: number, t0: number, cfg: SpringConfig = S.base): number 
 
 /** Seconds until a unit step stays within `epsilon` of its target. */
 export function settleTime(cfg: SpringConfig, epsilon = 1e-3): number {
+  checkConfig(cfg);
   const z = resolveZ(cfg);
   if (z >= 1) {
     let lo = 0;
@@ -93,11 +107,15 @@ export class Track {
   private ev: SpringEvent[] = [];
 
   constructor(v: number, cfg: SpringConfig = S.base) {
-    this.target = v;
+    checkConfig(cfg);
+    this.target = finite(v, 'target');
     this.cfg = cfg;
   }
 
   set(to: number, cfg: SpringConfig = this.cfg, t = now()): this {
+    checkConfig(cfg);
+    finite(to, 'target');
+    finite(t, 't');
     if (to === this.target) return this;
     this.ev.push({ t, x0: this.target - to, v0: 0, cfg });
     this.target = to;
@@ -107,6 +125,11 @@ export class Track {
 
   /** Restarts from `from` with velocity v0 (units per second), e.g. after a drag ends. */
   release(from: number, v0: number, to: number, cfg: SpringConfig = this.cfg, t = now()): this {
+    checkConfig(cfg);
+    finite(from, 'from');
+    finite(v0, 'velocity');
+    finite(to, 'target');
+    finite(t, 't');
     this.ev = [{ t, x0: from - to, v0, cfg }];
     this.target = to;
     return this;
@@ -114,7 +137,7 @@ export class Track {
 
   jump(v: number): this {
     this.ev = [];
-    this.target = v;
+    this.target = finite(v, 'target');
     return this;
   }
 
