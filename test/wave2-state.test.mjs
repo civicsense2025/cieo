@@ -205,6 +205,28 @@ test('3. sheetDetents: sorts detents, DRAG, RELEASE with projectToDetent + veloc
   assert.equal(dis.haptic, 'drop');
 });
 
+test('3b. sheetDetents rejects non-integer indices and ignores invalid snap targets', () => {
+  assert.throws(() => createSheetDetentsMachine({ initialIndex: 1.5 }), RangeError);
+  assert.throws(() => createSheetDetentsMachine({ initialIndex: NaN }), RangeError);
+  assert.throws(() => createSheetDetentsMachine({ initialDetent: NaN }), RangeError);
+
+  const m = createSheetDetentsMachine({ detents: [0, 0.5, 1], initialIndex: 1 });
+  const before = m.getSnapshot();
+  for (const event of [
+    { type: 'SNAP_TO', index: 1.5 },
+    { type: 'SNAP_TO', index: NaN },
+    { type: 'SNAP_TO', detent: NaN },
+  ]) {
+    const env = m.send(event);
+    assert.equal(env.changed, false, JSON.stringify(event));
+    assert.deepEqual(m.getSnapshot(), before, JSON.stringify(event));
+  }
+  const ok = m.send({ type: 'SNAP_TO', index: 2 });
+  assert.equal(ok.changed, true);
+  assert.equal(ok.next.index, 2);
+  assert.equal(ok.next.position, 1);
+});
+
 test('4. selection: single and multiple modes with roving focus and directional sign', () => {
   const single = createSelectionMachine({ items: ['alpha', 'beta', 'gamma'], initialSelected: ['beta'] });
   assert.equal(single.getSnapshot().value, 'beta');
