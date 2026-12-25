@@ -91,6 +91,14 @@ test('ApprovalRequest: a section labeled by its title', () => {
   assert.match(render(ApprovalRequest, { approval: approval('pending', { title: null }), headingLevel: 2 }), /<h2 id="[^"]+">Approval needed<\/h2>/);
 });
 
+test('ApprovalRequest falls back to h3 for an invalid heading level', () => {
+  for (const headingLevel of [0, 1, 7, Number.NaN, '2><img src=x>']) {
+    const html = render(ApprovalRequest, { approval: approval('pending'), headingLevel });
+    assert.match(html, /<h3 id="[^"]+">Publish the draft\?<\/h3>/);
+    assert.doesNotMatch(html, /<h0|<h1|<h7|<hNaN|<img/);
+  }
+});
+
 test('ApprovalRequest: never shows a decision while pending, even when busy', () => {
   for (const busy of [null, 'approve', 'deny']) {
     const html = render(ApprovalRequest, { approval: approval('pending'), busy, onApprove() {}, onDeny() {} });

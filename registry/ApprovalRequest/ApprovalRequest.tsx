@@ -50,7 +50,8 @@ export function ApprovalRequest({ className, slotProps,
   headingLevel = 3,
 }: ApprovalRequestProps) {
   const titleId = useId();
-  const Heading = `h${headingLevel}` as 'h3';
+  const safeHeadingLevel = Number.isInteger(headingLevel) && headingLevel >= 2 && headingLevel <= 6 ? headingLevel : 3;
+  const Heading = `h${safeHeadingLevel}` as 'h3';
   const pending = approval.status === 'pending';
   const locked = busy !== null;
   return (
