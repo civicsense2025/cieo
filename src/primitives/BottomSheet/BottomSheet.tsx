@@ -157,11 +157,11 @@ export function BottomSheet({
     applyOffset(mapped);
   };
 
-  const finishDrag = (e: ReactPointerEvent<HTMLElement>, cancelled = false) => {
+  const finishDrag = (e: ReactPointerEvent<HTMLElement>, canceled = false) => {
     const d = dragSessionRef.current;
     if (!d || d.id !== e.pointerId) return;
     dragSessionRef.current = null;
-    const valid = !cancelled && Number.isFinite(e.clientX) && Number.isFinite(e.clientY);
+    const valid = !canceled && Number.isFinite(e.clientX) && Number.isFinite(e.clientY);
     if (valid) trackerRef.current.addSample(e.clientX, e.clientY, e.timeStamp);
     e.currentTarget.releasePointerCapture?.(e.pointerId);
     const dy = offsetTrackRef.current.at(now());

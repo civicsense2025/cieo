@@ -113,12 +113,12 @@ export function BottomSheet({ label, open: openProp, defaultOpen = false, onOpen
         offsetTrackRef.current.jump(mapped);
         applyOffset(mapped);
     };
-    const finishDrag = (e, cancelled = false) => {
+    const finishDrag = (e, canceled = false) => {
         const d = dragSessionRef.current;
         if (!d || d.id !== e.pointerId)
             return;
         dragSessionRef.current = null;
-        const valid = !cancelled && Number.isFinite(e.clientX) && Number.isFinite(e.clientY);
+        const valid = !canceled && Number.isFinite(e.clientX) && Number.isFinite(e.clientY);
         if (valid)
             trackerRef.current.addSample(e.clientX, e.clientY, e.timeStamp);
         e.currentTarget.releasePointerCapture?.(e.pointerId);

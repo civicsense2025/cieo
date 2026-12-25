@@ -320,5 +320,5 @@ test('BottomSheet normalizes default, controlled and changed detents to the perm
   assert.equal(detentOf({ detents: [] }), null);
   const src = readFileSync('src/primitives/BottomSheet/BottomSheet.tsx', 'utf8');
   assert.match(src, /onPointerCancel=\{\(e\) => finishDrag\(e, true\)\}/);
-  assert.match(src, /const valid = !cancelled && Number\.isFinite\(e\.clientX\) && Number\.isFinite\(e\.clientY\)/);
+  assert.match(src, /const valid = !canceled && Number\.isFinite\(e\.clientX\) && Number\.isFinite\(e\.clientY\)/);
 });
