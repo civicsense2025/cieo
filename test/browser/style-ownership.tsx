@@ -45,11 +45,34 @@ function MorphCase({ id, motion = true }: { id: string; motion?: boolean }) {
   );
 }
 
+function MorphSwapCase({ id }: { id: string }) {
+  const [moved, setMoved] = useState(false);
+  const [target, setTarget] = useState(false);
+  const source = moved
+    ? { left: '80px', top: '60px', width: '140px', height: '90px' }
+    : { left: '40px', top: '40px', width: '120px', height: '80px' };
+  const pos = target ? { left: '300px', top: '200px', width: '240px', height: '160px' } : source;
+  return (
+    <div id={id}>
+      <MorphSurface
+        key={target ? 'target' : 'source'}
+        layoutId={id + '-swap'}
+        slotProps={{ root: { style: { position: 'fixed', ...pos, transform: 'rotate(2deg)', transformOrigin: 'center', borderRadius: '8px' } } }}
+      >
+        swap
+      </MorphSurface>
+      <button id={id + '-move'} onClick={() => setMoved(true)}>move</button>
+      <button id={id + '-swap'} onClick={() => setTarget(true)}>swap</button>
+    </div>
+  );
+}
+
 createRoot(document.getElementById('root')!).render(
   <>
     <MotionCase id="mf" />
     <MotionCase id="mf-off" motion={false} />
     <MorphCase id="ms" />
     <MorphCase id="ms-off" motion={false} />
+    <MorphSwapCase id="msw" />
   </>,
 );

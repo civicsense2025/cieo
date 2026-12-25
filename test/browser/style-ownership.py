@@ -1,7 +1,7 @@
 """Browser regression for MotionFrame/MorphSurface style-lease ownership.
 Run: python3 test/browser/style-ownership.py
 """
-import functools, http.server, json, pathlib, subprocess, tempfile, threading
+import functools, http.server, json, math, pathlib, re, subprocess, tempfile, threading
 from playwright.sync_api import sync_playwright
 
 root = pathlib.Path(__file__).resolve().parents[2]
@@ -50,6 +50,51 @@ with tempfile.TemporaryDirectory(prefix='cieo-style-lease-') as tmp:
             checks['mf-off-height'] = style('#mf-off .cieo-motion-frame', 'height') == '40px'
             checks['mf-off-overflow'] = style('#mf-off .cieo-motion-frame', 'overflow') == 'visible'
 
+            # First morph: position 0 (40,40,120,80) -> position 1 (300,200,240,160); host transform rotate(2deg), origin center, radius 8px.
+            click('ms-next')
+            page.wait_for_function("() => document.querySelector('#ms .cieo-morph-surface').getBoundingClientRect().left > 45", timeout=2000)
+            mid = page.locator('#ms .cieo-morph-surface').evaluate("""el => {
+              const r = el.getBoundingClientRect();
+              const cs = getComputedStyle(el);
+              return {
+                origin: el.style.getPropertyValue('transform-origin'),
+                radius: el.style.getPropertyValue('border-radius'),
+                transform: el.style.getPropertyValue('transform'),
+                computedOrigin: cs.transformOrigin,
+                computedRadius: cs.borderTopLeftRadius,
+                left: r.left, top: r.top, width: r.width, height: r.height,
+              };
+            }""")
+            checks['ms-mid-origin'] = mid['origin'] == '0px 0px'
+            checks['ms-mid-computed-origin'] = mid['computedOrigin'] == '0px 0px'
+            checks['ms-mid-radius'] = mid['radius'] not in ('', '8px') and 'px' in mid['radius']
+            checks['ms-mid-computed-radius'] = mid['computedRadius'] not in ('', '8px') and mid['computedRadius'].endswith('px')
+            checks['ms-mid-transform'] = mid['transform'].startswith('translate3d(') and 'scale(' in mid['transform']
+            m = re.match(r'translate3d\((-?[\d.]+)px, (-?[\d.]+)px, 0px\) scale\(([\d.]+), ([\d.]+)\)', mid['transform'])
+            checks['ms-mid-transform-shape'] = m is not None
+            if m:
+                tx, ty, sx, sy = map(float, m.groups())
+                checks['ms-mid-geometry'] = (
+                    abs(mid['left'] - (300 + tx)) < 1 and abs(mid['top'] - (200 + ty)) < 1
+                    and abs(mid['width'] - 240 * sx) < 1 and abs(mid['height'] - 160 * sy) < 1
+                    and 40 < mid['left'] < 300 and 40 < mid['top'] < 200 and 120 < mid['width'] < 240 and 80 < mid['height'] < 160
+                )
+            else:
+                checks['ms-mid-geometry'] = False
+            page.wait_for_timeout(1200)
+            end = page.locator('#ms .cieo-morph-surface').evaluate("""el => {
+              return {
+                left: el.offsetLeft, top: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight,
+                transform: el.style.getPropertyValue('transform'),
+                origin: el.style.getPropertyValue('transform-origin'),
+                radius: el.style.getPropertyValue('border-radius'),
+              };
+            }""")
+            checks['ms-end-geometry'] = end['left'] == 300 and end['top'] == 200 and end['width'] == 240 and end['height'] == 160
+            checks['ms-end-transform'] = end['transform'] == 'rotate(2deg)'
+            checks['ms-end-origin'] = end['origin'] == 'center center'
+            checks['ms-end-radius'] = end['radius'] == '8px'
+
             click('ms-next'); page.wait_for_timeout(60); click('ms-host'); page.wait_for_timeout(1200)
             checks['ms-host-transform'] = style('#ms .cieo-morph-surface', 'transform') == 'rotate(10deg)'
             checks['ms-host-origin'] = style('#ms .cieo-morph-surface', 'transform-origin') == 'center center'
@@ -64,6 +109,70 @@ with tempfile.TemporaryDirectory(prefix='cieo-style-lease-') as tmp:
             checks['ms-off-transform'] = style('#ms-off .cieo-morph-surface', 'transform') == 'rotate(2deg)'
             checks['ms-off-origin'] = style('#ms-off .cieo-morph-surface', 'transform-origin') == 'center center'
             checks['ms-off-radius'] = style('#ms-off .cieo-morph-surface', 'border-radius') == '8px'
+
+            # Cross-mount morph: the source moves while mounted, then unmounts; the target must morph from the moved geometry.
+            click('msw-move'); page.wait_for_timeout(50)
+            t0 = page.evaluate("""async () => {
+              const host = document.getElementById('msw');
+              const seen = [];
+              const mo = new MutationObserver(() => {
+                const el = host.querySelector('.cieo-morph-surface');
+                if (el && el.style.getPropertyValue('transform')) seen.push({
+                  transform: el.style.getPropertyValue('transform'),
+                  origin: el.style.getPropertyValue('transform-origin'),
+                  radius: el.style.getPropertyValue('border-radius'),
+                });
+              });
+              mo.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] });
+              document.getElementById('msw-swap').click();
+              await new Promise((resolve) => setTimeout(resolve, 0));
+              mo.disconnect();
+              return seen[0] ?? { transform: '', origin: '', radius: '' };
+            }""")
+            ang = math.radians(2)
+            sw = 140 * math.cos(ang) + 90 * math.sin(ang)
+            sh = 140 * math.sin(ang) + 90 * math.cos(ang)
+            sl = 80 + (140 - sw) / 2
+            st = 60 + (90 - sh) / 2
+            m0 = re.match(r'translate3d\((-?[\d.]+)px, (-?[\d.]+)px, 0px\) scale\(([\d.]+), ([\d.]+)\)', t0['transform'])
+            checks['msw-start-transform'] = (
+                m0 is not None
+                and abs(float(m0.group(1)) - (sl - 300)) < 0.1 and abs(float(m0.group(2)) - (st - 200)) < 0.1
+                and abs(float(m0.group(3)) - sw / 240) < 0.001 and abs(float(m0.group(4)) - sh / 160) < 0.001
+            )
+            checks['msw-start-origin'] = t0['origin'] == '0px 0px'
+            checks['msw-start-radius'] = t0['radius'] not in ('', '8px') and 'px' in t0['radius']
+            page.wait_for_function("() => document.querySelector('#msw .cieo-morph-surface').getBoundingClientRect().left > 85", timeout=2000)
+            mw = page.locator('#msw .cieo-morph-surface').evaluate("""el => {
+              const r = el.getBoundingClientRect();
+              return {
+                left: r.left, top: r.top, width: r.width, height: r.height,
+                transform: el.style.getPropertyValue('transform'),
+                origin: el.style.getPropertyValue('transform-origin'),
+                radius: el.style.getPropertyValue('border-radius'),
+              };
+            }""")
+            mm = re.match(r'translate3d\((-?[\d.]+)px, (-?[\d.]+)px, 0px\) scale\(([\d.]+), ([\d.]+)\)', mw['transform'])
+            checks['msw-mid-origin'] = mw['origin'] == '0px 0px'
+            checks['msw-mid-radius'] = mw['radius'] not in ('', '8px') and 'px' in mw['radius']
+            if mm:
+                tx, ty, sx, sy = map(float, mm.groups())
+                checks['msw-mid-geometry'] = (
+                    abs(mw['left'] - (300 + tx)) < 1 and abs(mw['top'] - (200 + ty)) < 1
+                    and abs(mw['width'] - 240 * sx) < 1 and abs(mw['height'] - 160 * sy) < 1
+                    and sl < mw['left'] < 300 and st < mw['top'] < 200 and sw < mw['width'] < 240 and sh < mw['height'] < 160
+                )
+            else:
+                checks['msw-mid-geometry'] = False
+            page.wait_for_timeout(1200)
+            me = page.locator('#msw .cieo-morph-surface').evaluate("""el => ({
+              left: el.offsetLeft, top: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight,
+              transform: el.style.getPropertyValue('transform'),
+              origin: el.style.getPropertyValue('transform-origin'),
+              radius: el.style.getPropertyValue('border-radius'),
+            })""")
+            checks['msw-end-geometry'] = me['left'] == 300 and me['top'] == 200 and me['width'] == 240 and me['height'] == 160
+            checks['msw-end-styles'] = me['transform'] == 'rotate(2deg)' and me['origin'] == 'center center' and me['radius'] == '8px'
 
             reduced = browser.new_context(reduced_motion='reduce', viewport={'width': 1000, 'height': 800})
             rp = reduced.new_page()

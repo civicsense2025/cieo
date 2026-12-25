@@ -291,16 +291,23 @@ test('Every handwritten src/ file is strictly <= 300 lines', () => {
   assert.deepEqual(violations, []);
 });
 
-test('MotionFrame and MorphSurface restore only the host inline styles their lease still owns', () => {
+test('MotionFrame and MorphSurface share the style lease and write CSS property names', () => {
+  const lease = readFileSync('src/primitives/style-lease.ts', 'utf8');
+  assert.match(lease, /export function styleLease/);
+  assert.match(lease, /getPropertyPriority/);
+  assert.match(lease, /restoreAll\(\)/);
+  assert.match(lease, /CSS property name/);
   for (const file of ['src/primitives/MotionFrame/MotionFrame.tsx', 'src/primitives/MorphSurface/MorphSurface.tsx']) {
     const src = readFileSync(file, 'utf8');
-    assert.match(src, /function styleLease/);
-    assert.match(src, /getPropertyPriority/);
-    assert.match(src, /restoreAll\(\)/);
+    assert.match(src, /from '\.\.\/style-lease\.js'/);
+    assert.doesNotMatch(src, /function styleLease/);
     assert.doesNotMatch(src, /savedStyleRef/);
   }
   const frame = readFileSync('src/primitives/MotionFrame/MotionFrame.tsx', 'utf8');
   assert.match(frame, /leaseRef\.current\?\.write\('height'/);
   const morph = readFileSync('src/primitives/MorphSurface/MorphSurface.tsx', 'utf8');
   assert.match(morph, /lease\.write\('transform'/);
+  assert.match(morph, /lease\.write\('transform-origin'/);
+  assert.match(morph, /lease\.write\('border-radius'/);
+  assert.doesNotMatch(morph, /lease\.write\('(transformOrigin|borderRadius)'/);
 });

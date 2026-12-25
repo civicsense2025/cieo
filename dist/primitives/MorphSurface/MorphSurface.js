@@ -5,50 +5,9 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import { S, allowed, config, now, run } from '../../core/spring.js';
 import { SpringRect } from '../../live/index.js';
 import { customizePart } from '../customization.js';
+import { styleLease } from '../style-lease.js';
 const useIso = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 const cfgOf = (p) => (typeof p === 'string' ? S[p] : p);
-/* Per-animation style lease: writes are owned until the host changes the property, and restore only touches properties the lease still owns. */
-function styleLease(el) {
-    const s = el.style;
-    const props = new Map();
-    const read = (p) => ({ value: s.getPropertyValue(p), priority: s.getPropertyPriority(p) });
-    const write = (p, value) => {
-        let rec = props.get(p);
-        const cur = read(p);
-        if (!rec) {
-            rec = { saved: cur.value, savedPriority: cur.priority, written: cur.value, writtenPriority: cur.priority, owned: true };
-            props.set(p, rec);
-        }
-        else if (rec.owned && (cur.value !== rec.written || cur.priority !== rec.writtenPriority)) {
-            rec.owned = false;
-        }
-        if (!rec.owned)
-            return false;
-        if (value === '')
-            s.removeProperty(p);
-        else
-            s.setProperty(p, value);
-        rec.written = s.getPropertyValue(p);
-        rec.writtenPriority = s.getPropertyPriority(p);
-        return true;
-    };
-    const restore = (p) => {
-        const rec = props.get(p);
-        if (!rec || !rec.owned)
-            return;
-        const cur = read(p);
-        if (cur.value === rec.written && cur.priority === rec.writtenPriority) {
-            if (rec.saved === '')
-                s.removeProperty(p);
-            else
-                s.setProperty(p, rec.saved, rec.savedPriority);
-        }
-        rec.owned = false;
-    };
-    const restoreAll = () => { for (const p of props.keys())
-        restore(p); };
-    return { write, restore, restoreAll };
-}
 /* Shared cross-mount snapshot cache keyed by layoutId (bounded LRU <= 256) so unmounting source -> mounting target morphs seamlessly. */
 const geometryRegistry = new Map();
 function rememberGeometry(id, rect) {
@@ -76,6 +35,8 @@ export function MorphSurface({ className, slotProps, layoutId, stateKey, anchorR
     const springRef = useRef(null);
     const cancelRef = useRef(null);
     const leaseRef = useRef(null);
+    const unmountingRef = useRef(false);
+    useIso(() => () => { unmountingRef.current = true; }, []);
     useIso(() => {
         const el = ref.current;
         if (!el)
@@ -87,21 +48,24 @@ export function MorphSurface({ className, slotProps, layoutId, stateKey, anchorR
             if (leaseRef.current === lease)
                 leaseRef.current = null;
         };
+        const cleanup = () => {
+            if (ref.current && unmountingRef.current)
+                rememberGeometry(layoutId, readGeometry(ref.current));
+            cancelRef.current?.();
+            cancelRef.current = null;
+            restoreLease();
+        };
         cancelRef.current?.();
         cancelRef.current = null;
         lease.write('transform', '');
-        lease.write('transformOrigin', '');
-        lease.write('borderRadius', '');
+        lease.write('transform-origin', '');
         const next = readGeometry(el);
         const prev = anchorRect ?? geometryRegistry.get(layoutId);
         rememberGeometry(layoutId, next);
         if (!prev || isDisabled || !allowed('feedback', el) || next.width <= 0 || next.height <= 0) {
             springRef.current = null;
             restoreLease();
-            return () => {
-                if (ref.current)
-                    rememberGeometry(layoutId, readGeometry(ref.current));
-            };
+            return cleanup;
         }
         const dx = prev.x - next.x;
         const dy = prev.y - next.y;
@@ -109,10 +73,7 @@ export function MorphSurface({ className, slotProps, layoutId, stateKey, anchorR
         const dh = Math.abs(prev.height - next.height);
         if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && dw < 0.5 && dh < 0.5) {
             restoreLease();
-            return () => {
-                if (ref.current)
-                    rememberGeometry(layoutId, readGeometry(ref.current));
-            };
+            return cleanup;
         }
         const t0 = now();
         const cfg = config('feedback', cfgOf(preset));
@@ -132,10 +93,10 @@ export function MorphSurface({ className, slotProps, layoutId, stateKey, anchorR
             const sy = next.height > 0 ? Math.max(0.01, s.height / next.height) : 1;
             const tx = s.x - next.x;
             const ty = s.y - next.y;
-            lease.write('transformOrigin', '0 0');
+            lease.write('transform-origin', '0 0');
             lease.write('transform', `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`);
             if (s.radius > 0) {
-                lease.write('borderRadius', `${(s.radius / sx).toFixed(2)}px / ${(s.radius / sy).toFixed(2)}px`);
+                lease.write('border-radius', `${(s.radius / sx).toFixed(2)}px / ${(s.radius / sy).toFixed(2)}px`);
             }
             return s.moving;
         };
@@ -149,13 +110,7 @@ export function MorphSurface({ className, slotProps, layoutId, stateKey, anchorR
                 restoreLease();
             },
         });
-        return () => {
-            if (ref.current)
-                rememberGeometry(layoutId, readGeometry(ref.current));
-            cancelRef.current?.();
-            cancelRef.current = null;
-            restoreLease();
-        };
+        return cleanup;
     }, [layoutId, stateKey, isDisabled]);
     return (_jsx("div", { ref: ref, "data-morph-id": layoutId, "data-motion": isDisabled ? 'off' : 'on', className: "cieo cieo-morph-surface", ...customizePart(slotProps?.root, 'cieo cieo-morph-surface', undefined, className), children: children }));
 }
