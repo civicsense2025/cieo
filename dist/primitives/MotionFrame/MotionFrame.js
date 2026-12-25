@@ -8,11 +8,53 @@ import { useSharedAxis } from '../../react/index.js';
 import { customizePart } from '../customization.js';
 const useIso = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 const cfgOf = (p) => (typeof p === 'string' ? S[p] : p);
+/* Per-animation style lease: writes are owned until the host changes the property, and restore only touches properties the lease still owns. */
+function styleLease(el) {
+    const s = el.style;
+    const props = new Map();
+    const read = (p) => ({ value: s.getPropertyValue(p), priority: s.getPropertyPriority(p) });
+    const write = (p, value) => {
+        let rec = props.get(p);
+        const cur = read(p);
+        if (!rec) {
+            rec = { saved: cur.value, savedPriority: cur.priority, written: cur.value, writtenPriority: cur.priority, owned: true };
+            props.set(p, rec);
+        }
+        else if (rec.owned && (cur.value !== rec.written || cur.priority !== rec.writtenPriority)) {
+            rec.owned = false;
+        }
+        if (!rec.owned)
+            return false;
+        if (value === '')
+            s.removeProperty(p);
+        else
+            s.setProperty(p, value);
+        rec.written = s.getPropertyValue(p);
+        rec.writtenPriority = s.getPropertyPriority(p);
+        return true;
+    };
+    const restore = (p) => {
+        const rec = props.get(p);
+        if (!rec || !rec.owned)
+            return;
+        const cur = read(p);
+        if (cur.value === rec.written && cur.priority === rec.writtenPriority) {
+            if (rec.saved === '')
+                s.removeProperty(p);
+            else
+                s.setProperty(p, rec.saved, rec.savedPriority);
+        }
+        rec.owned = false;
+    };
+    const restoreAll = () => { for (const p of props.keys())
+        restore(p); };
+    return { write, restore, restoreAll };
+}
 export function MotionFrame({ className, slotProps, contentKey = 'default', direction = 0, axis = 'x', distance = 16, preset = 'soft', motion = true, disabled = false, children, }) {
     const isDisabled = disabled || motion === false;
     const frameRef = useRef(null);
     const measureRef = useRef(null);
-    const savedStyleRef = useRef(null);
+    const leaseRef = useRef(null);
     const trackRef = useRef(null);
     const cancelRef = useRef(null);
     const readyRef = useRef(false);
@@ -49,14 +91,11 @@ export function MotionFrame({ className, slotProps, contentKey = 'default', dire
         const inner = measureRef.current;
         if (!frame || !inner)
             return;
-        if (savedStyleRef.current === null) {
-            savedStyleRef.current = { height: frame.style.height, overflow: frame.style.overflow };
-        }
-        const savedStyle = savedStyleRef.current;
-        const restoreStyle = () => {
-            frame.style.height = savedStyle.height;
-            frame.style.overflow = savedStyle.overflow;
+        const restoreLease = () => {
+            leaseRef.current?.restoreAll();
+            leaseRef.current = null;
         };
+        const lease = () => (leaseRef.current ?? (leaseRef.current = styleLease(frame)));
         const syncHeight = (target, jump) => {
             if (!Number.isFinite(target) || target < 0)
                 return;
@@ -67,7 +106,7 @@ export function MotionFrame({ className, slotProps, contentKey = 'default', dire
                 cancelRef.current?.();
                 cancelRef.current = null;
                 tr.jump(target);
-                restoreStyle();
+                restoreLease();
                 return;
             }
             if (Math.abs(tr.target - target) < 0.5 && cancelRef.current)
@@ -75,23 +114,24 @@ export function MotionFrame({ className, slotProps, contentKey = 'default', dire
             const current = tr.at(now());
             if (Math.abs(current - target) < 0.5) {
                 tr.jump(target);
-                restoreStyle();
+                restoreLease();
                 return;
             }
-            frame.style.height = `${current.toFixed(2)}px`;
-            frame.style.overflow = 'clip';
+            const l = lease();
+            l.write('height', `${current.toFixed(2)}px`);
+            l.write('overflow', 'clip');
             tr.set(target, config('feedback', cfgOf(presetRef.current)));
             if (!cancelRef.current) {
                 cancelRef.current = run({
                     kind: 'feedback',
                     step: (t) => {
-                        frame.style.height = `${Math.max(0, tr.at(t)).toFixed(2)}px`;
+                        leaseRef.current?.write('height', `${Math.max(0, tr.at(t)).toFixed(2)}px`);
                         return tr.prune(t) > 0;
                     },
                     finish: () => {
                         cancelRef.current = null;
                         tr.jump(tr.target);
-                        restoreStyle();
+                        restoreLease();
                     },
                 });
             }
@@ -108,6 +148,7 @@ export function MotionFrame({ className, slotProps, contentKey = 'default', dire
             observer.disconnect();
             cancelRef.current?.();
             cancelRef.current = null;
+            restoreLease();
         };
     }, [isDisabled]);
     return (_jsx("div", { ref: frameRef, "data-direction": direction, "data-content-key": String(contentKey), "data-motion": isDisabled ? 'off' : 'on', className: "cieo cieo-motion-frame", ...customizePart(slotProps?.root, 'cieo cieo-motion-frame', undefined, className), children: _jsx("div", { ref: measureRef, className: "cieo-motion-frame-content", ...customizePart(slotProps?.content, 'cieo-motion-frame-content'), children: _jsx("div", { ref: axisRef, children: children }, String(contentKey)) }) }));

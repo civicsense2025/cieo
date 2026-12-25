@@ -10,6 +10,40 @@ import { customizePart } from '../customization.js';
 const useIso = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 const cfgOf = (p: Preset | SpringConfig): SpringConfig => (typeof p === 'string' ? S[p] : p);
 
+type OwnedStyle = { saved: string; savedPriority: string; written: string; writtenPriority: string; owned: boolean };
+/* Per-animation style lease: writes are owned until the host changes the property, and restore only touches properties the lease still owns. */
+function styleLease(el: HTMLElement) {
+  const s = el.style;
+  const props = new Map<string, OwnedStyle>();
+  const read = (p: string) => ({ value: s.getPropertyValue(p), priority: s.getPropertyPriority(p) });
+  const write = (p: string, value: string): boolean => {
+    let rec = props.get(p);
+    const cur = read(p);
+    if (!rec) {
+      rec = { saved: cur.value, savedPriority: cur.priority, written: cur.value, writtenPriority: cur.priority, owned: true };
+      props.set(p, rec);
+    } else if (rec.owned && (cur.value !== rec.written || cur.priority !== rec.writtenPriority)) {
+      rec.owned = false;
+    }
+    if (!rec.owned) return false;
+    if (value === '') s.removeProperty(p); else s.setProperty(p, value);
+    rec.written = s.getPropertyValue(p);
+    rec.writtenPriority = s.getPropertyPriority(p);
+    return true;
+  };
+  const restore = (p: string): void => {
+    const rec = props.get(p);
+    if (!rec || !rec.owned) return;
+    const cur = read(p);
+    if (cur.value === rec.written && cur.priority === rec.writtenPriority) {
+      if (rec.saved === '') s.removeProperty(p); else s.setProperty(p, rec.saved, rec.savedPriority);
+    }
+    rec.owned = false;
+  };
+  const restoreAll = (): void => { for (const p of props.keys()) restore(p); };
+  return { write, restore, restoreAll };
+}
+
 export interface MotionFrameProps {
   className?: string;
   slotProps?: { root?: PrimitivePartProps; content?: PrimitivePartProps };
@@ -45,7 +79,7 @@ export function MotionFrame({
   const isDisabled = disabled || motion === false;
   const frameRef = useRef<HTMLDivElement>(null);
   const measureRef = useRef<HTMLDivElement>(null);
-  const savedStyleRef = useRef<{ height: string; overflow: string } | null>(null);
+  const leaseRef = useRef<ReturnType<typeof styleLease> | null>(null);
   const trackRef = useRef<Track | null>(null);
   const cancelRef = useRef<Cancel | null>(null);
   const readyRef = useRef(false);
@@ -82,14 +116,11 @@ export function MotionFrame({
     const frame = frameRef.current;
     const inner = measureRef.current;
     if (!frame || !inner) return;
-    if (savedStyleRef.current === null) {
-      savedStyleRef.current = { height: frame.style.height, overflow: frame.style.overflow };
-    }
-    const savedStyle = savedStyleRef.current;
-    const restoreStyle = () => {
-      frame.style.height = savedStyle.height;
-      frame.style.overflow = savedStyle.overflow;
+    const restoreLease = () => {
+      leaseRef.current?.restoreAll();
+      leaseRef.current = null;
     };
+    const lease = () => (leaseRef.current ??= styleLease(frame));
 
     const syncHeight = (target: number, jump: boolean) => {
       if (!Number.isFinite(target) || target < 0) return;
@@ -99,30 +130,31 @@ export function MotionFrame({
         cancelRef.current?.();
         cancelRef.current = null;
         tr.jump(target);
-        restoreStyle();
+        restoreLease();
         return;
       }
       if (Math.abs(tr.target - target) < 0.5 && cancelRef.current) return;
       const current = tr.at(now());
       if (Math.abs(current - target) < 0.5) {
         tr.jump(target);
-        restoreStyle();
+        restoreLease();
         return;
       }
-      frame.style.height = `${current.toFixed(2)}px`;
-      frame.style.overflow = 'clip';
+      const l = lease();
+      l.write('height', `${current.toFixed(2)}px`);
+      l.write('overflow', 'clip');
       tr.set(target, config('feedback', cfgOf(presetRef.current)));
       if (!cancelRef.current) {
         cancelRef.current = run({
           kind: 'feedback',
           step: (t) => {
-            frame.style.height = `${Math.max(0, tr.at(t)).toFixed(2)}px`;
+            leaseRef.current?.write('height', `${Math.max(0, tr.at(t)).toFixed(2)}px`);
             return tr.prune(t) > 0;
           },
           finish: () => {
             cancelRef.current = null;
             tr.jump(tr.target);
-            restoreStyle();
+            restoreLease();
           },
         });
       }
@@ -140,6 +172,7 @@ export function MotionFrame({
       observer.disconnect();
       cancelRef.current?.();
       cancelRef.current = null;
+      restoreLease();
     };
   }, [isDisabled]);
 

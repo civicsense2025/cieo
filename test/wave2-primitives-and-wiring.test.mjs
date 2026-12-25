@@ -291,14 +291,16 @@ test('Every handwritten src/ file is strictly <= 300 lines', () => {
   assert.deepEqual(violations, []);
 });
 
-test('MotionFrame and MorphSurface restore host inline styles instead of clearing them', () => {
+test('MotionFrame and MorphSurface restore only the host inline styles their lease still owns', () => {
+  for (const file of ['src/primitives/MotionFrame/MotionFrame.tsx', 'src/primitives/MorphSurface/MorphSurface.tsx']) {
+    const src = readFileSync(file, 'utf8');
+    assert.match(src, /function styleLease/);
+    assert.match(src, /getPropertyPriority/);
+    assert.match(src, /restoreAll\(\)/);
+    assert.doesNotMatch(src, /savedStyleRef/);
+  }
   const frame = readFileSync('src/primitives/MotionFrame/MotionFrame.tsx', 'utf8');
-  assert.match(frame, /savedStyleRef/);
-  assert.match(frame, /frame\.style\.height = savedStyle\.height/);
-  assert.doesNotMatch(frame, /frame\.style\.height = ''/);
+  assert.match(frame, /leaseRef\.current\?\.write\('height'/);
   const morph = readFileSync('src/primitives/MorphSurface/MorphSurface.tsx', 'utf8');
-  assert.match(morph, /savedStyleRef/);
-  assert.match(morph, /el\.style\.transform = savedStyle\.transform/);
-  assert.match(morph, /restoreStyle\(\);/);
-  assert.equal((morph.match(/el\.style\.transform = ''/g) || []).length, 1);
+  assert.match(morph, /lease\.write\('transform'/);
 });
