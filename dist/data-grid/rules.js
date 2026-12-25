@@ -20,9 +20,12 @@ export function valueInputFor(def, operator) {
     }
 }
 /* The operator a rule starts with for a type: the type's first operator when it takes a value, so the rule hides nothing until a value is typed. A checkbox has no such operator, so its rule starts unset until the person picks Checked or Unchecked. */
+function operatorsFor(type) {
+    return Object.hasOwn(OPERATORS_BY_TYPE, type) ? OPERATORS_BY_TYPE[type] : [];
+}
 function startingOperator(type) {
-    const first = OPERATORS_BY_TYPE[type][0];
-    return takesValue(first) ? first : 'unset';
+    const first = operatorsFor(type)[0];
+    return first && takesValue(first) ? first : 'unset';
 }
 /** A new rule: the first property, its starting operator, and no value. Undefined when there is no property to filter by. */
 export function newFilterRule(properties) {
@@ -35,7 +38,7 @@ export function changeRuleProperty(rule, properties, propertyId) {
     if (!next)
         return { ...rule, property: propertyId };
     const previous = properties.find((def) => def.id === rule.property);
-    const offered = OPERATORS_BY_TYPE[next.type];
+    const offered = operatorsFor(next.type);
     const base = { property: next.id, operator: offered.includes(rule.operator) ? rule.operator : startingOperator(next.type) };
     return previous?.type === next.type && rule.value !== undefined ? { ...base, value: rule.value } : base;
 }

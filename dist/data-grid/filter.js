@@ -25,7 +25,7 @@ function compareNumbers(operator, a, b) {
 }
 /* Whether one value satisfies one rule. The caller has already found the property. */
 function ruleHolds(def, value, rule) {
-    if (!OPERATORS_BY_TYPE[def.type].includes(rule.operator))
+    if (!Object.hasOwn(OPERATORS_BY_TYPE, def.type) || !OPERATORS_BY_TYPE[def.type].includes(rule.operator))
         return true;
     // A checkbox that is not set counts as unchecked.
     if (def.type === 'checkbox')
